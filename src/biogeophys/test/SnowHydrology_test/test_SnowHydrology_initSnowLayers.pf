@@ -420,10 +420,13 @@ contains
     ! the snow slots with spval before any branch runs, so a snow slot the zeroing skipped
     ! reads back as spval. The test does not rely on that: it lays down a non-zero marker
     ! in every snow slot of dz, z and zi, so that a skipped slot reads back non-zero even
-    ! if the prefill no longer reached the branch. Without the markers the snow slots
-    ! would go in holding the zeros empty_pack_depth's throwaway call leaves there, the
-    ! very value the branch writes, and only the prefill would tell a zeroed slot from a
-    ! skipped one. zi(c,0) is the one slot the branch
+    ! if the prefill no longer reached the branch. Here the markers close no blind spot:
+    ! empty_pack_depth's throwaway call runs at the same jbot_sno as the real call, so a
+    ! slot the real call's zeroing skipped was skipped by the throwaway call too, and
+    ! without the markers would read back as the prefill's spval or, past the prefill's
+    ! reach, as the NaN column initialization leaves -- never as zero. What they buy is a
+    ! verdict that rests on neither column initialization nor the depth helper's
+    ! internals. zi(c,0) is the one slot the branch
     ! writes that the prefill does not reach; its starting value is
     ! deliberately unphysical rather than the soil surface datum of zero: the branch sets
     ! it to zero with a line of its own, and only a non-zero starting value lets that line
@@ -504,9 +507,12 @@ contains
     ! snow slot the zeroing skipped reads back as spval. The test does not rely on that: it
     ! lays down a non-zero marker in every snow slot of dz, z and zi, stopping short of the
     ! moss, so that a skipped slot reads back non-zero even if the prefill no longer
-    ! reached the branch. Without the markers the snow slots would go in holding the zeros
-    ! empty_pack_depth's throwaway call leaves there, the very value the branch writes,
-    ! and only the prefill would tell a zeroed slot from a skipped one. The moss geometry
+    ! reached the branch. Here, unlike in emptyPack_stock, the markers close a real gap:
+    ! empty_pack_depth's throwaway call runs before the test sets jbot_sno to -1, so its
+    ! zeroing reaches one slot deeper than the real call's. Without the markers, a real
+    ! call whose zeroing stopped a slot short, skipping dz and z at -1 or zi at -2, would
+    ! leave those slots holding the throwaway call's zeros, the very value the branch
+    ! writes, and only the prefill would tell a zeroed slot from a skipped one. The moss geometry
     ! goes in as well, and the prefill stops short of it. Of the slots the branch writes,
     ! zi(c,0) is the only one outside the snow slots, and so the only one the prefill
     ! does not reach. It starts out deliberately
@@ -514,8 +520,8 @@ contains
     ! it to zero with a line of its own and only a non-zero starting value lets that line
     ! be seen; it is
     ! inconsistent with the moss top at zi(c,-1) as a result, which is harmless because
-    ! the branch cycles before the node and interface recursion and nothing reads either,
-    ! or the snow-slot markers, back. The moss geometry here is the physical one, node at the layer midpoint: the
+    ! the branch cycles before the node and interface recursion, so nothing reads back
+    ! zi(c,0), the moss top or the snow-slot markers. The moss geometry here is the physical one, node at the layer midpoint: the
     ! branch never computes a node, so there is no recursion for it to be a fixed point
     ! of.
     !
