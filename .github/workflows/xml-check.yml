@@ -2,7 +2,13 @@ name: Check that XML files are well-formed
 # Only check files in our repo that AREN'T in submodules
 # Use a Python command to check each file because xmllint isn't available on GH runners
 
-on: [push, pull_request] # Trigger on push or pull request
+on:
+  push:
+    # Only on pushes to main because we're opening dev branches in the upstream; with '*' we'd
+    # get double runs on every PR.
+    # TODO BEFORE MERGING TO CTSM: CHANGE BACK TO on: [push, pull_request] (CTSM's main branch is master)
+    branches: ['main']
+  pull_request:
 
 jobs:
   check-xml:

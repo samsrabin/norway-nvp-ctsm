@@ -206,3 +206,4 @@ Out of scope for the stub; recorded in spec §8 with full rationale.
 | Non-overloaded restart + init_interp third-segment support |
 | Water-tracer support for NVP fluxes |
 | NVP↔soil interface heat-flux history field |
+| Snow capacity on NVP columns drops to `nlevsno-1` |

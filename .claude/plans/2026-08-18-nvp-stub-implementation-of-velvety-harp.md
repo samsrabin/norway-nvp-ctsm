@@ -53,7 +53,7 @@ git worktree add --detach .worktrees/ctsm5.4.028_nvp 103082a17
   - **The NVP test set is required to contain all of the following** (the user, 2026-08-26). This is a floor, not a target: site-level tests at ALP2 with NVP on, **plus at least two global tests, one with FATES on and one with FATES off**, and at least one exact-restart test (`ERS`, or `ERP` where a PE-layout change adds something). No `ER*` test may exactly duplicate an `SMS` test. The global pair is not an extra — some requirements can only ever be met there, because ALP2 carries no lake, glacier, urban or wetland landunit at all (its fsurdat is `PCT_LAKE = 0`, `PCT_GLACIER = 0`, `PCT_URBAN = 0, 0, 0`, `PCT_WETLAND = 0`), so anything about those landunits under `use_nvp = .true.` is invisible to every site test.
   - **Every `use_nvp = .true.` test must cold-start.** `NVPLayerRestart` aborts if `JBOT_SNO` is absent from `finidat`, and `finidat_interp_source` is refused outright at `controlMod.F90:682-686`. Set `finidat = ' '` in the NVP testmod.
   - **Testmod composition order here is feature-then-site**, applied consistently, since later testmods win.
-- **Commit messages.** The conventions are in your global `~/.claude/CLAUDE.md` and bind every commit made from here on, including the ones subagents make. Specific to this branch:
+- **Commit messages.** The conventions are in the "Commit messages" section of the project's `.claude/CLAUDE.md` and bind every commit made from here on, including the ones subagents make. Specific to this branch:
   - **They reach forward only. No existing commit message is ever rewritten to match them** — not the ones already on this branch, not a cherry-picked message, not one a review finding touches.
   - **The model is the "In brief" paragraph at the top of each task** — plain language, says what the change does and why it is wanted, names the routines and the spec section, and stops. Match its register and its level of technical depth; the message may run longer than the paragraph, and usually will, since it covers only what this commit landed but covers all of it. The `git commit -am "..."` string in a task's step text is the subject line, not the message; where a task has no "In brief" paragraph (5a-5c), write in that same register from the task's step text.
   - **Here, a number counts as sourced** if it carries a spec §, a `theirs :NNNN` reference, a `file:line`, or the run that produced it.
@@ -71,7 +71,7 @@ git worktree add --detach .worktrees/ctsm5.4.028_nvp 103082a17
 5. Each task ends with: verification passes (below) → **one commit** for the implementation, sitting on top of step 3a's test commit (and on top of a separate commit for any test correction — a test that had to change is a finding, and never rides along in the implementation commit).
    - **Read `git status` before every commit, and make the message describe everything that will be swept in.** `git commit -am` is fine as long as the message actually covers the whole diff. The hazard is not the flag, it is a message written for one change while the tree holds another. A subagent's work often sits uncommitted while the orchestrator writes a plan note; `-a` then sweeps it into that note's commit, under a message describing something else entirely. When that happens, reword the message to cover both, or stage explicitly with `git add <paths>` and split them. This happened at Task 5b: the whole `CombineSnowLayers` reindex landed in a commit titled "Record the ZeroEmptySnowLayers sequencing hazard in Task 5c", and the commit that claimed to do the reindex held only the review fixes. Both were reworded afterwards, but the defect survived two reviews and was caught only by the user reading the log — so the guard has to be at commit time, not at review time.
    - The commit message must describe **everything in the diff**. If the message would need an "also, unrelated:" clause, it is two commits.
-   - **How the message itself is written is set by the commit-message constraints in Global Constraints and in your global `~/.claude/CLAUDE.md`.** The `git commit -am "..."` string in the step text is only the subject line.
+   - **How the message itself is written is set by the commit-message constraints in Global Constraints and in the project's `.claude/CLAUDE.md`.** The `git commit -am "..."` string in the step text is only the subject line.
 6. After the commit, run **two-stage review** (superpowers:requesting-code-review pattern): first a **spec-compliance** reviewer (does the diff implement this task's requirements and only them? cite spec §), then a **code-quality** reviewer (correctness, style, conservation hazards). Reviewers are fresh subagents that see the task text, the Global Constraints above, and the diff, which for these purposes is the **union of the step-3a test commit and the implementation commit** (`writing-tests-before-the-implementer` says why). The spec-compliance reviewer additionally confirms the test files were not touched after they were run.
 7. Issues found → fix → **amend the task's implementation commit** (`git commit --amend --no-edit`) → re-run the failed review stage. **Never amend a test commit** — a finding against a test becomes its own new commit, per Global Constraints.
 8. **Before presenting, run two mechanical sweeps.** Both close failures that have already recurred in this plan; neither is a judgment call, so do them by inspection rather than from memory.
@@ -79,6 +79,8 @@ git worktree add --detach .worktrees/ctsm5.4.028_nvp 103082a17
    - **MERGE_NOTES completeness.** List every `[fix]`, every deliberate divergence from `ctsm5.4.028_nvp`, and every file this task touched that their branch also touches. Each needs a row. Task 18's merge rehearsal compares the real conflict set against that table, so an unlogged divergence surfaces there as an unexplained conflict. This was missed in Tasks 3 and 4.
 
 9. **STOP. Present the task's diff + review outcomes to the user. Do not start the next task until the user approves.** User feedback → fix → amend → re-present.
+
+**Tick each step's box as its work comes in, not at approval or merge.** Step 0 is ticked when its resolutions are written into this file; a later step when the commit carrying it is made, or for a Verify step when verification passes. The orchestrator does the ticking, since implementers receive only their task text and never edit this file. A box left unticked means the work has not landed.
 
 **Verification before every commit:**
 - **Build check**: from the dedicated checkout, `cd test-bld && qcmd -- ./case.build` (a dedicated case at the top level of the checkout). Expected: build completes with no errors. `test-bld/` is write-protected — run the build from it, never edit anything under it.
@@ -352,8 +354,8 @@ own, and gets its own two-stage review.
 
 - [x] **Step 2 — `Bulk_InitializeSnowPack` / `UpdateState_InitializeSnowPack` (stock :955-1012, :919-952; theirs :944-1029, [harvest, adapt]).** First layer is created at index `jbot` with `snl = -1` (honest `snl`, not their `-2`); `zi(c,jbot-1) = zi(c,jbot) - dz(c,jbot)`; the `t_soisno` / `h2osoi_*` / `frac_iceold` writes land at `(c,jbot)`. In `UpdateState_InitializeSnowPack` that is the pair `h2osoi_ice(c,0) = h2osno_no_layers(c)` and `h2osoi_liq(c,0) = 0._r8` (:947-948) — both move to `(c,jbot)`. Its `h2osoi_*` dummies are declared `(bounds%begc:, -nlevsno+1:)`, so index `jbot = -1` is in bounds.
 
-- [ ] **Step 3: Verify.** Build check and unit tests (baseline 59/59). Then **STOP**: the user runs `clm_short` against the `ctsm5.4.028` baseline and reports the result. Do not run it.
-- [ ] **Step 4: Commit** `git commit -am "Reindex snow pack creation and cold-start placement for the NVP slot"` → review/approval gate.
+- [x] **Step 3: Verify.** Build check and unit tests (baseline 59/59). Then **STOP**: the user runs `clm_short` against the `ctsm5.4.028` baseline and reports the result. Do not run it.
+- [x] **Step 4: Commit** `git commit -am "Reindex snow pack creation and cold-start placement for the NVP slot"` → review/approval gate.
 
 ---
 
@@ -363,15 +365,15 @@ own, and gets its own two-stage review.
 
 - [x] **Step 0: Plan review — DONE.** Established against the code; no blocking questions. (a) **There are TWO `j`-outer, column-inner loops in this routine**, not one: the whole-pack accumulation at `:2326` (`do j = -nlevsno+1,0` / `do fc` / `if (j >= snl(c)+1)`) as well as the geometry recursion in Step 5. Neither can take a per-column bound — change the **guard** in both, to `j >= col%get_jtop_snow(c) .and. j <= col%get_jbot_snow(c)`. Step 4 below is worded as a bound change; it is a guard change. (b) **`[fix] (c)` requires no new code**: the aerosol merge already sits inside `if (j < 0)` alongside the `dz` merge, so changing that one guard to `j < jbot` excludes slot 0 structurally — there is no separate disposal path to write. (c) **`[fix] (b)` is provably correct, not a judgement call**: `qflx_sl_top_soil_col` has exactly one consumer in the whole tree, `snow_sinks` in `BalanceCheckMod:770,779,792`. It is bookkeeping for *snow lost this water at the bottom*, not a routing statement, so it must be booked whether the receiver is moss or soil — `h2osno_total` excludes the moss slot either way. (d) the receiver index is `j+1` in every case except `nvp_is_empty(c) .and. j == jbot`, where it must be soil layer 1: `j+1` would be the zero-thickness slot 0. Original notes: this is the `[fix]`-heaviest routine in the plan — four separate corrections to their branch — and the one where their single-layer combination bug lived; (b) **this sub-task removes the entry `endrun` that 5a placed here** (`col%nvp_layer_exists(c) .and. col%snl(c) < 0`). It exists only while this routine still assumes snow ends at slot 0.
 
-- [ ] **Step 1 — loop bounds and the landunit guard.** The vanishing-thin-layer loop becomes `do j = msn_old(c)+1+jbot, jbot` (equivalently `col%get_jtop_snow(c), col%get_jbot_snow(c)`, since `msn_old(c) = snl(c)`). The landunit guard `if (j < 0 .or. (ltype(l) == istsoil .or. urbpoi(l) .or. ltype(l) == istcrop))` becomes `j < jbot`: it means "not the bottom layer, or the landunit has something beneath to receive the water".
+- [x] **Step 1 — loop bounds and the landunit guard.** The vanishing-thin-layer loop becomes `do j = msn_old(c)+1+jbot, jbot` (equivalently `col%get_jtop_snow(c), col%get_jbot_snow(c)`, since `msn_old(c) = snl(c)`). The landunit guard `if (j < 0 .or. (ltype(l) == istsoil .or. urbpoi(l) .or. ltype(l) == istcrop))` becomes `j < jbot`: it means "not the bottom layer, or the landunit has something beneath to receive the water".
 
-- [ ] **Step 2 — the hand-off receiver, and the two `[fix]`es.** The stock receiver is `j+1`, which at `j == jbot` lands on soil layer 1 when `jbot == 0` and on the **moss slot** when `jbot == -1`. That is correct where `col%nvp_is_present(c)`. **[fix] (a):** where `col%nvp_is_empty(c)`, the water must pass through to soil layer 1 rather than into a zero-thickness layer — the spec §2 skip invariant. **[fix] (b):** `qflx_sl_top_soil_col` must be booked for the `j == jbot` dissolution in **all** cases; their branch never sets it under NVP, leaving a systematic `errh2osno` residual (audit §1b). It is zeroed at the top of the routine, so the booking is a pure addition.
+- [x] **Step 2 — the hand-off receiver, and the two `[fix]`es.** The stock receiver is `j+1`, which at `j == jbot` lands on soil layer 1 when `jbot == 0` and on the **moss slot** when `jbot == -1`. That is correct where `col%nvp_is_present(c)`. **[fix] (a):** where `col%nvp_is_empty(c)`, the water must pass through to soil layer 1 rather than into a zero-thickness layer — the spec §2 skip invariant. **[fix] (b):** `qflx_sl_top_soil_col` must be booked for the `j == jbot` dissolution in **all** cases; their branch never sets it under NVP, leaving a systematic `errh2osno` residual (audit §1b). It is zeroed at the top of the routine, so the booking is a pure addition.
 
-- [ ] **Step 3 — aerosols and the dz-merge guard. [fix] (c):** do not merge aerosol masses into slot 0; drop them, matching the disposal the whole-pack path already uses (spec §4d — their guard covers `dz` only, so aerosol mass strands in the moss slot). The dz-merge guard becomes `if (j < jbot)` and the bottom-neighbour test `else if (i == jbot)`.
+- [x] **Step 3 — aerosols and the dz-merge guard. [fix] (c):** do not merge aerosol masses into slot 0; drop them, matching the disposal the whole-pack path already uses (spec §4d — their guard covers `dz` only, so aerosol mass strands in the moss slot). The dz-merge guard becomes `if (j < jbot)` and the bottom-neighbour test `else if (i == jbot)`.
 
-- [ ] **Step 4 — whole-pack disappearance.** The accumulation at `:2326` is `j`-outer and column-inner, so **change its guard**, not its bounds: `if (j >= col%get_jtop_snow(c) .and. j <= col%get_jbot_snow(c))`. That covers `zwice`/`zwliq`, `snow_depth`, and the inline `h2osno_total` sum together. Liquid goes to moss where `col%nvp_is_present(c)`, else to the stock target `h2osoi_liq(c,1)` for soil/crop/urban.
+- [x] **Step 4 — whole-pack disappearance.** The accumulation at `:2326` is `j`-outer and column-inner, so **change its guard**, not its bounds: `if (j >= col%get_jtop_snow(c) .and. j <= col%get_jbot_snow(c))`. That covers `zwice`/`zwliq`, `snow_depth`, and the inline `h2osno_total` sum together. Liquid goes to moss where `col%nvp_is_present(c)`, else to the stock target `h2osoi_liq(c,1)` for soil/crop/urban.
 
-- [ ] **Step 5 — geometry recursion.** **The loop bounds do not change.** The recursion is `j`-outer and column-inner:
+- [x] **Step 5 — geometry recursion.** **The loop bounds do not change.** The recursion is `j`-outer and column-inner:
 ```fortran
 do j = 0, -nlevsno+1, -1
    do fc = 1, num_snowc
@@ -380,10 +382,10 @@ do j = 0, -nlevsno+1, -1
 ```
 so it cannot take a per-column bound, and with the `nlevsno-1` cap an NVP column's snow occupies `-nlevsno+1 .. -1`, already inside the existing range. Change only the **guard**, to `j >= col%get_jtop_snow(c) .and. j <= col%get_jbot_snow(c)`. The `zi(c,jbot)` anchor is already correct from `NVPLayerInit`. (An earlier draft of this plan proposed `do j = jbot, -nlevsno+1+jbot, -1`; that is unimplementable here.)
 
-- [ ] **Step 6 — do NOT port their `snl` fixups.** The stock entry guard `snl(c) < -1` and the `EXIT` at `snl(c) >= -1` are **already correct** under honest `snl`: `snl == -1` is a legal one-layer state. Their `snl == -1 → 0` fixups exist only to patch their `snl = −(N_snow+1)` convention and would be a bug here (spec §1.2).
+- [x] **Step 6 — do NOT port their `snl` fixups.** The stock entry guard `snl(c) < -1` and the `EXIT` at `snl(c) >= -1` are **already correct** under honest `snl`: `snl == -1` is a legal one-layer state. Their `snl == -1 → 0` fixups exist only to patch their `snl = −(N_snow+1)` convention and would be a bug here (spec §1.2).
 
-- [ ] **Step 7: Verify.** Build check and unit tests. Then **STOP**: the user runs `clm_short` and reports the result. Do not run it.
-- [ ] **Step 8: Commit** `git commit -am "Reindex CombineSnowLayers for the NVP slot"` → review/approval gate.
+- [x] **Step 7: Verify.** Build check and unit tests. Then **STOP**: the user runs `clm_short` and reports the result. Do not run it.
+- [x] **Step 8: Commit** `git commit -am "Reindex CombineSnowLayers for the NVP slot"` → review/approval gate.
 
 ---
 
@@ -420,8 +422,8 @@ Absorbs what was originally Task 5d, the sweep-routine group (the Task 5d that n
 
 - [x] **Step 7 — remove the last stopgap.** Delete the entry `endrun` 5a placed in `DivideSnowLayers`, and the `use_nvp` import at `SnowHydrologyMod:26` that exists solely for it. After this `use_nvp=.true.` runs to completion instead of aborting — it is **not** correct until Task 14, per Step 0.
 
-- [ ] **Step 8: Verify.** Build check and unit tests (baseline 59/59; the `SnowHydrology` binary must report 17 tests, two of which cover the NVP path). Then **STOP**: the user runs `clm_short` **and the full `aux_clm` suite** — Task 5 as a whole is the first rewrite of live snow arithmetic, so it gets the same gate that validated Task 4 — and reports the results. Do not run either. No suite test sets `use_nvp=.true.`, so these gate the `use_nvp=.false.` bit-for-bit requirement only.
-- [ ] **Step 9: Commit** `git commit -am "Reindex the remaining snow lifecycle for the NVP slot"` → review/approval gate. MERGE_NOTES rows across 5a-5c for every divergence from their guards, especially the honest-`snl` sites.
+- [x] **Step 8: Verify.** Build check and unit tests (baseline 59/59; the `SnowHydrology` binary must report 17 tests, two of which cover the NVP path). Then **STOP**: the user runs `clm_short` **and the full `aux_clm` suite** — Task 5 as a whole is the first rewrite of live snow arithmetic, so it gets the same gate that validated Task 4 — and reports the results. Do not run either. No suite test sets `use_nvp=.true.`, so these gate the `use_nvp=.false.` bit-for-bit requirement only.
+- [x] **Step 9: Commit** `git commit -am "Reindex the remaining snow lifecycle for the NVP slot"` → review/approval gate. MERGE_NOTES rows across 5a-5c for every divergence from their guards, especially the honest-`snl` sites.
 
 ---
 
@@ -556,29 +558,66 @@ git config -f .gitmodules submodule.ccs_config.fxtag
 
 **Names follow the two tests already in that file**, which were renamed on 2026-08-27 from `overfillPack_{stock,nvp}` to `overfillPack_unevenSplit_{stock,nvp}` precisely so this task's additions would have something to be parallel to — see `designing-unit-test-cases` for the rule and Global Constraints for the name set. Each new case is a `_stock` / `_nvp` pair named for the branch it takes. **Leave `test_initSnowLayers_depth0_snl` and `test_initSnowLayers_depth1_snl` alone**: both are stock `ctsm5.4.028` tests, so renaming them to match would be divergence from the merge target for no gain, and `depth0_snl`'s single weak assertion is a reason to add `emptyPack_stock` beside it rather than to edit it.
 
-- [ ] **Step 0: Plan review.** Re-run the audit against HEAD before anything is written. The line numbers below are from 2026-08-27, and the holes were established against the only test file that calls `InitSnowLayers` — confirm that is still the only one, that no later task has added coverage, and that the branch windows below still follow from `SnowHydrologySetControlForTesting`'s values.
+- [ ] **Step 0: Plan review.** Re-run the audit against HEAD before anything is written. The line numbers below are from 2026-08-27, and the holes were established against `test_SnowHydrology_initSnowLayers.pf`, the only test file that checks what `InitSnowLayers` writes (`test_SnowHydrology_divideSnowLayers.pf` also calls it, but only to allocate `dzmin`/`dzmax_u`/`dzmax_l`) — confirm that is still so, that no later task has added coverage, and that the branch windows below still follow from `SnowHydrologySetControlForTesting`'s values.
 
-- [ ] **Step 1 — the comment fix (`SnowHydrologyMod.F90:3155-3157`).** It says the explicit `zi(c,0) = 0._r8` is there because "the slice above stops short of it when `jbot` is -1." The slice stops short of it on **every** column: on a stock column `jbot` is 0, so `zi(c,-nlevsno+0:jbot-1)` is `-nlevsno:-1`, where `ctsm5.4.028:3067` wrote `-nlevsno:0`. That line is what keeps the stock path b4b; the NVP slot is why the slice had to shrink, not why the line exists. Its own commit, separate from the test commit.
+- [x] **Step 1 — the comment fix (`SnowHydrologyMod.F90:3155-3157`).** It says the explicit `zi(c,0) = 0._r8` is there because "the slice above stops short of it when `jbot` is -1." The slice stops short of it on **every** column: on a stock column `jbot` is 0, so `zi(c,-nlevsno+0:jbot-1)` is `-nlevsno:-1`, where `ctsm5.4.028:3067` wrote `-nlevsno:0`. That line is what keeps the stock path b4b; the NVP slot is why the slice had to shrink, not why the line exists. Its own commit, separate from the test commit.
 
-- [ ] **Step 2 — the empty-pack branch on an NVP column (`:3150-3159`).** `test_initSnowLayers_emptyPack_{nvp,stock}`. The highest-value hole. This branch writes its own blanket slices, and none of them has ever run with `jbot == -1`, because every NVP column in the file overfills. Wanted: `jbot_sno = -1`, moss geometry laid down, `snow_depth < dzmin(1)`.
+- [x] **Step 2 — the empty-pack branch on an NVP column (`:3150-3159`).** `test_initSnowLayers_emptyPack_{nvp,stock}`. The highest-value hole. This branch writes its own blanket slices, and none of them has ever run with `jbot == -1`, because every NVP column in the file overfills. Wanted: `jbot_sno = -1`, moss geometry laid down, `snow_depth < dzmin(1)`.
   - `snl` comes back 0, and `dz(c,-nlevsno+1:-1)`, `z` likewise, `zi(c,-nlevsno:-2)` are zeroed.
   - `dz(c,0)`, `z(c,0)` and `zi(c,-1)` **survive**. This is what the shrunk slices exist for, and reverting any one of them to its stock bound clobbers the moss.
   - **`zi(c,0)` has teeth only if setup gives it a non-zero value first.** Leave it at zero and the assertion compares zero to zero, no mutation can redden it, and the result reads as coverage — the Task 5d failure mode exactly. The branch `cycle`s before the geometry recursion, so `zi(c,0)` is written here and never read; the precedent for an unphysical fixture value is `moss_node_fraction` in this same file, and the justification is the same one — a physically consistent fixture is a fixed point of the code under test.
   - A stock complement, which is what makes the `zi(c,0)` assertion mean anything: the stock column is the one that line is b4b for.
 
-- [ ] **Step 3 — the even-split branch (`:3196-3197`).** `test_initSnowLayers_partialPack_evenSplit_{stock,nvp}`. Two `jbot`-indexed assignments with zero coverage on any column, so a substitution botched only in this branch is invisible today. Both overfill fixtures land in the `else` at `:3199-3200`, and must — see `overfill_factor`'s comment. Wanted: a depth that takes the even split **and** leaves the NVP layer count below the cap, which also gives the file its first NVP case where depth rather than the moss slot sets the count. At `nlevsno = 5` the window for `-snl = 3` with an even split is `sum(dzmax_u(1:2)) < snow_depth <= dzmax_u(1) + 2*dzmax_u(2)`, i.e. `(0.07, 0.12]`; its midpoint lays down `0.02 / 0.0375 / 0.0375` at slots `-2..0` stock and `-3..-1` with moss at 0. Derive the depth from `dzmax_u` the way `overfill_depth` does — do not name a literal.
+- [x] **Step 3 — the even-split branch (`:3196-3197`).** `test_initSnowLayers_partialPack_evenSplit_{stock,nvp}`. Two `jbot`-indexed assignments with zero coverage on any column, so a substitution botched only in this branch is invisible today. Both overfill fixtures land in the `else` at `:3199-3200`, and must — see `overfill_factor`'s comment. Wanted: a depth that takes the even split **and** leaves the NVP layer count below the cap, which also gives the file its first NVP case where depth rather than the moss slot sets the count. At `nlevsno = 5` the window for `-snl = 3` with an even split is `sum(dzmax_u(1:2)) < snow_depth <= dzmax_u(1) + 2*dzmax_u(2)`, i.e. `(0.07, 0.12]`; its midpoint lays down `0.02 / 0.0375 / 0.0375` at slots `-2..0` stock and `-3..-1` with moss at 0. Derive the depth from `dzmax_u` the way `overfill_depth` does — do not name a literal.
 
-- [ ] **Step 4 — the single-layer assignment (`:3169`).** `test_initSnowLayers_singleLayer_{stock,nvp}`. One line, `dz(c,jbot) = snow_depth(c)`, executed by no test at all. On an NVP column a slip to `dz(c,0)` writes the snow depth straight into the moss thickness. Any depth in `[dzmin(1), dzmax_l(1)]`; cheapest of the three, and the pair is small.
+- [x] **Step 4 — the single-layer assignment (`:3169`).** `test_initSnowLayers_singleLayer_{stock,nvp}`. One line, `dz(c,jbot) = snow_depth(c)`, executed by no test at all. On an NVP column a slip to `dz(c,0)` writes the snow depth straight into the moss thickness. Any depth in `[dzmin(1), dzmax_l(1)]`; cheapest of the three, and the pair is small.
 
-- [ ] **Step 5: Verify.** Build check and unit tests; the `SnowHydrology` binary grows. **No suite run** — everything here is test code except one comment, which cannot affect answers. Say so in the hand-off rather than leaving the user to work out whether `aux_clm` needs re-running.
+- [x] **Step 4a — `overfillPack_unevenSplit_nvp`'s moss thickness.** The one edit to a test from before this task. Its `dz_nvp` of 0.02 equals `dzmax_u(1)`, the top snow layer it lays down, so `InitSnowLayers` writing that layer into the moss slot as well would leave the moss thickness unchanged and pass. Give it a `dz_nvp` that matches no thickness or depth the test lays down — the 0.045 the new NVP tests use.
 
-- [ ] **Step 6: Commit.** Two commits: the comment fix, then `git commit -am "Unit tests for the NVP snow pack creation reindex"`. The test commit is standalone and is never amended once it has been run — a finding against it becomes a new commit. No MERGE_NOTES row: their branch left `InitSnowLayers` unmodified, so the test file has no counterpart there and the comment is ours.
+- [x] **Step 5: Verify.** Build check and unit tests; the `SnowHydrology` binary grows. **No suite run** — everything here is test code except one comment, which cannot affect answers. Say so in the hand-off rather than leaving the user to work out whether `aux_clm` needs re-running.
+
+- [x] **Step 6: Commit.** The comment fix in its own commit, then `git commit -am "Unit tests for the NVP snow pack creation reindex"`. The test commit is standalone and is never amended — a finding against it becomes a new commit, run before it is made, per `writing-tests-before-the-implementer`. No MERGE_NOTES row: their branch left `InitSnowLayers` unmodified, so the test file has no counterpart there and the comment is ours.
 
 **Testing changes and expectations.**
 
 - **Suites.** Not run, and none needed.
 - **Answer changes.** None possible: no executable model code changes.
 - **Tests added or changed.** Unit tests only, added to an existing `.pf`.
+- **Expected fails.** None.
+- **Baselines.** No new baseline: no system test added or changed.
+
+---
+
+### Task 5h: Lay down the moss slot through `NVPLayerInit` in the snow-geometry tests
+
+**In brief.** The eight NVP tests in `test_SnowHydrology_initSnowLayers.pf` (four) and `test_SnowHydrology_divideSnowLayers.pf` (four) claim the moss slot by hand, copying the `jbot_sno`, `dz(c,0)`, `z(c,0)` and `zi(c,-1)` assignments `NVPLayerInit` makes. They then assert that the routine under test leaves that geometry as it went in, so if `NVPLayerInit`'s convention changed they would keep passing against a layout the model no longer produces. This task has them call `NVPLayerInit` and then apply only their deliberate departures from it, such as the off-midpoint moss node. Test-side only — no model code changes — so it cannot move answers and needs no suite run. Same shape as Task 5g: every test is green throughout, and both the writer and the reviewer mutate.
+
+1. **`NVPLayerInit` reads global state.** It returns at once unless `use_nvp` (`clm_varctl`) is on, and takes the thickness and cover from `dz_nvp` and `frac_nvp` (`NVPParamsMod`). Each test that sets them must have `tearDown` reset them, or they leak into later tests in the same executable — including the stock tests, which must run with `use_nvp` off.
+2. **This couples the tests to a routine the merge will change.** `ctsm5.4.028_nvp` at `103082a17` has no `NVPLayerInit` (its slot is driven by FATES through `UpdateNVPLayer`), so after the merge these tests depend on whatever the init becomes. Accepted (user, 2026-12-02).
+
+**Files:** `src/biogeophys/test/SnowHydrology_test/test_SnowHydrology_{initSnowLayers,divideSnowLayers}.pf`; `src/biogeophys/CMakeLists.txt` (unit-test source list); the Global Constraints bullet on assigning `col%jbot_sno` directly.
+
+**Out of scope (user, 2026-12-02):** the NVP tests in `zeroEmptySnowLayers`, `postPercolation`, `WaterState_test` and `TotalWaterAndHeat_test`. They set only `jbot_sno` from what `NVPLayerInit` does and overwrite slot 0 with their own values, so they would gain little.
+
+- [ ] **Step 0: Plan review (orchestrator; do not delegate).** Read this task's text against the spec and the code it touches. **STOP** and put to the user: clarifying questions, problems foreseen, cleanup the task text needs, unmet dependencies. Known going in:
+  - Whether `NVPLayerDynamicsMod` builds in the unit-test build. Its `NVPLayerRestart` uses `ncdio_pio` and `restUtilMod`, which have stubs there (`src/unit_test_stubs/main/ncdio_pio_fake.F90.in`, `src/unit_test_stubs/utils/restUtilMod_stub.F90.in`), but it has never been compiled in that build.
+  - `test_SnowHydrology_initSnowLayers.pf` has a module-level `dz_nvp` parameter, which clashes with `NVPParamsMod`'s `dz_nvp` if the latter is use-associated by that name.
+  - `NVPLayerInit` only claims istsoil/istcrop columns; confirm `setup_single_veg_patch` builds one.
+  - Whether the stock twins also call `NVPLayerInit`, with `use_nvp` off, so each pair differs in `use_nvp` alone.
+- [ ] **Step 1: Build list.** Add `NVPLayerDynamicsMod.F90` and `NVPParamsMod.F90` to the unit-test sources in `src/biogeophys/CMakeLists.txt`.
+- [ ] **Step 2: `initSnowLayers`.** In the four `_nvp` tests, replace the hand-written slot claim and moss geometry with: `use_nvp` on, `dz_nvp` and `frac_nvp` set, `call NVPLayerInit(bounds)`, then the test's own departures (the off-midpoint `z(c,0)` where `moss_node_fraction` applies). `frac_nvp` is copied into `col%frac_nvp` and nothing under test reads it, but it is still set to a value other than 1 (spec §1.4). Keep the call after each depth helper's throwaway `InitSnowLayers` and before the fixture captures the moss geometry it asserts against.
+- [ ] **Step 3: `divideSnowLayers`.** The same, inside `setupColumn`'s NVP path.
+- [ ] **Step 4: `tearDown`** in both files resets `use_nvp`, `dz_nvp` and `frac_nvp` to their defaults.
+- [ ] **Step 5: Mutation.** Existing mutations still redden the tests they did (re-run at least one `jbot`-site reversion per file). Then mutate `NVPLayerInit`'s geometry — e.g. `zi(c,-1) = 0._r8` — and show the NVP tests that depend on it now go red. That is the coupling this task exists for; before it, no such mutation could reach them. The reviewer chooses its own as well, per Task 5g.
+- [ ] **Step 6: Global Constraints.** Rewrite the bullet that says to assign `col%jbot_sno` directly in the `.pf`: geometry tests claim the slot through `NVPLayerInit`; tests that only need the slot claimed may still set `jbot_sno` directly.
+- [ ] **Step 7: Verify.** Build check and unit tests; the SnowHydrology executable's test count is unchanged (37). **No suite run** — say so in the hand-off.
+- [ ] **Step 8: Commit.** One test-only commit for Steps 1–4 (the tests cannot build without Step 1), standalone and never amended; Step 6 is its own plan commit.
+
+**Testing changes and expectations.**
+
+- **Suites.** Not run, and none needed.
+- **Answer changes.** None possible: no executable model code changes.
+- **Tests added or changed.** Eight existing NVP unit tests change their setup; no test is added or removed.
 - **Expected fails.** None.
 - **Baselines.** No new baseline: no system test added or changed.
 
@@ -1098,6 +1137,27 @@ No new source files. Run and record results in MERGE_NOTES.md § "Verification r
 - **Tests added or changed.** None. Step 5a audits the §10 coverage table instead, and the branch is not done while any row is unsatisfied.
 - **Expected fails.** None may remain. An `ExpectedTestFails.xml` entry surviving to this task is an unfinished task, not an accepted limitation — find which task owed its removal.
 - **Baselines.** None generated here; this task consumes the baselines earlier tasks produced.
+
+---
+
+### Task 19: Review deferred and future work before the planning files are removed
+
+**In brief.** The spec, this plan and `MERGE_NOTES.md` are removed from the branch before it merges, and with them goes every record of what was deliberately left for later. This task is the user's review of that record while it still exists: each item gets a decision — carried somewhere that survives the merge, or dropped on purpose. It is a review, not implementation; it changes code only where a decision puts a comment at a site.
+
+1. **The ordering is load-bearing.** This task runs after Task 18 and **before** the rebase or cleanup that removes `.claude/plans/` and `MERGE_NOTES.md` from the branch. Run after that, the items survive only in commits nobody will reread, and anything not carried over is lost without anyone noticing.
+
+- [ ] **Step 0: Plan review (orchestrator; do not delegate).** Read this task's text against the current spec, plan and `MERGE_NOTES.md`. **STOP** and put to the user: clarifying questions, problems foreseen, cleanup the task text needs, unmet dependencies.
+- [ ] **Step 1: Collect the items (orchestrator).** Every row of spec §8 and of `MERGE_NOTES.md` "Deferred items", plus anything else in the spec, this plan or `MERGE_NOTES.md` recorded as deferred, accepted for now, out of scope, or to revisit. Find them by searching the files, not from memory. Present each with its recorded rationale and where it lives.
+- [ ] **Step 2: The user decides each item (not delegated).** For each: a GitHub issue on `samsrabin/norway-nvp-ctsm`, a comment at the code site, or dropped deliberately.
+- [ ] **Step 3: Carry out the decisions.** Code comments land as their own commit, under the commit-message rules in `.claude/CLAUDE.md`. Issues are filed by the user. Hand the user the final disposition of every item; it does not go into the planning files, which are about to be removed.
+
+**Testing changes and expectations.**
+
+- **Suites.** None run, none needed.
+- **Answer changes.** None possible: at most, code comments.
+- **Tests added or changed.** None.
+- **Expected fails.** None.
+- **Baselines.** None.
 
 ---
 

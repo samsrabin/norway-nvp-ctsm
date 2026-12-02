@@ -30,6 +30,41 @@ module test_SnowHydrology_initSnowLayers
   ! so one and a half itself is already on the even-split side.
   real(r8), parameter :: overfill_factor = 3._r8
 
+  ! The moss thickness every NVP test lays down at slot 0. It must match no snow thickness
+  ! or depth any test in this file lays down, so that a snow value written into the moss
+  ! slot changes the moss thickness instead of reproducing it. At
+  ! SnowHydrologySetControlForTesting's vertical structure (nlevsno of five) those are
+  ! the layer thicknesses 0.02, 0.0233..., 0.0375, 0.05, 0.11, 0.23, 0.59, 0.82 and 1.05,
+  ! and the snow depths 0.005, 0.0233..., 0.095, 1 and 1.23. The empty-pack branch writes
+  ! no snow value at all, only zero, and the prefill only spval, so for emptyPack_nvp any
+  ! value but those two would do.
+  real(r8), parameter :: dz_nvp = 0.045_r8
+
+  ! How far below the top of the moss its node sits, as a fraction of dz_nvp, in every NVP
+  ! test that runs the node and interface recursion. A real moss layer would put its node
+  ! at the layer midpoint; this one deliberately does not, and that is the only reason
+  ! the recursion's starting slot can be tested at all. The recursion is
+  ! z(c,j) = zi(c,j) - 0.5*dz(c,j) and zi(c,j-1) = zi(c,j) - dz(c,j), walked upward from
+  ! jbot: a pass at slot 0 would overwrite the moss node with the layer midpoint, so a
+  ! node already sitting at the midpoint could not show that the pass happened. Worse,
+  ! any physically consistent moss geometry is a fixed point of the whole recursion --
+  ! zi(c,0) = 0, dz(c,0) = dz_nvp, z(c,0) = -0.5*dz_nvp and zi(c,-1) = -dz_nvp
+  ! substituted into it reproduce themselves exactly -- so no physical fixture could
+  ! detect the guard at all, however it were asserted over. Any fraction strictly between
+  ! zero and one but not one half would do; a quarter keeps the node inside the moss
+  ! layer, where a node belongs. InitSnowLayers only ever writes z(c,0) and never reads
+  ! it, so the unphysical value feeds back into nothing. emptyPack_nvp does not use it;
+  ! see there.
+  real(r8), parameter :: moss_node_fraction = 0.25_r8
+
+  ! The snow pack's vertical structure, copied out of SnowHydrologyMod by
+  ! read_vertical_structure.
+  type :: vertical_structure_type
+     real(r8), allocatable :: dzmin(:)    ! [1:nlevsno]
+     real(r8), allocatable :: dzmax_l(:)  ! [1:nlevsno]
+     real(r8), allocatable :: dzmax_u(:)  ! [1:nlevsno]
+  end type vertical_structure_type
+
   @TestCase
   type, extends(TestCase) :: TestSnowHydrology
    contains
@@ -49,6 +84,42 @@ contains
     call SnowHydrologyClean()
   end subroutine tearDown
 
+  function read_vertical_structure() result(vs)
+    ! The snow pack's vertical structure (dzmin, dzmax_l and dzmax_u) as InitSnowLayers
+    ! builds it, for the depth helpers below to derive their snow depths from.
+    !
+    ! Reading the vertical structure rather than restating a number is the point: a
+    ! fixture can say "past the fill-every-level threshold" instead of naming a depth
+    ! that only happens to be past it today.
+    !
+    ! dzmin/dzmax_l/dzmax_u are allocated and filled inside InitSnowLayers, so calling it
+    ! is the only way to get at the vertical structure. A zero snow depth serves as a bare
+    ! allocator: it is below dzmin(1), so every column comes out with an empty pack --
+    ! lake columns through their own branch and every other column through the "too
+    ! little snow for snowpack existence" one. Either way the snow slots are zeroed, snl
+    ! is set to 0 and zi(c,0) is set to 0. That is why callers run the depth helpers
+    ! before assigning any state of their own -- doing it afterwards would leave the
+    ! fixture's survival resting on where those blanket assignments happen to stop, which
+    ! is the very thing the NVP tests exist to pin. The allocates are unguarded, so
+    ! SnowHydrologyClean() has to run before the caller's own InitSnowLayers call; that
+    ! also leaves tearDown's SnowHydrologyClean balanced. The structure is copied out
+    ! before that clean, which deallocates the module's own arrays.
+    !
+    ! Expects the caller to have set nlevsno, called SnowHydrologySetControlForTesting to
+    ! fill the namelist scalars the vertical structure is built from, and set up the
+    ! subgrid so that bounds is valid.
+    type(vertical_structure_type) :: vs
+    real(r8), allocatable :: no_snow(:)  ! [begc:endc]
+
+    allocate(no_snow(bounds%begc:bounds%endc))
+    no_snow(:) = 0._r8
+    call InitSnowLayers(bounds, no_snow)
+    vs%dzmin = dzmin
+    vs%dzmax_l = dzmax_l
+    vs%dzmax_u = dzmax_u
+    call SnowHydrologyClean()
+  end function read_vertical_structure
+
   function overfill_depth() result(depth)
     ! A snow depth that overfills the pack: deeper than any threshold InitSnowLayers can
     ! actually clear, so the pack ends up as many layers deep as the column will hold.
@@ -62,35 +133,59 @@ contains
     ! levels one sooner, so the same depth overfills it with a level to spare.
     ! (The loop that sets dzmax_u(nlevsno) to huge starts at level three, so this
     ! reasoning wants nlevsno of at least three.)
-    !
-    ! Reading the vertical structure rather than restating a number is the point: the
-    ! fixture says "past the fill-every-level threshold" instead of naming a depth that
-    ! only happens to be past it today.
-    !
-    ! dzmin/dzmax_l/dzmax_u are allocated and filled inside InitSnowLayers, so calling it
-    ! is the only way to get at the vertical structure. A zero snow depth serves as a bare
-    ! allocator: it is below dzmin(1), so every column comes out with an empty pack --
-    ! lake columns through their own branch and every other column through the "too
-    ! little snow for snowpack existence" one. Either way the snow slots are zeroed, snl
-    ! is set to 0 and zi(c,0) is set to 0. That is why callers run this before assigning
-    ! any state of their own -- doing it afterwards would leave the fixture's survival
-    ! resting on where those blanket assignments happen to stop, which is the very thing
-    ! the NVP test exists to pin. The allocates are unguarded, so SnowHydrologyClean()
-    ! has to run before the caller's own InitSnowLayers call; that also leaves tearDown's
-    ! SnowHydrologyClean balanced.
-    !
-    ! Expects the caller to have set nlevsno, called SnowHydrologySetControlForTesting to
-    ! fill the namelist scalars the vertical structure is built from, and set up the
-    ! subgrid so that bounds is valid.
     real(r8) :: depth
-    real(r8), allocatable :: no_snow(:)  ! [begc:endc]
+    type(vertical_structure_type) :: vs
 
-    allocate(no_snow(bounds%begc:bounds%endc))
-    no_snow(:) = 0._r8
-    call InitSnowLayers(bounds, no_snow)
-    depth = overfill_factor * sum(dzmax_u(1:nlevsno-1))
-    call SnowHydrologyClean()
+    vs = read_vertical_structure()
+    depth = overfill_factor * sum(vs%dzmax_u(1:nlevsno-1))
   end function overfill_depth
+
+  function empty_pack_depth() result(depth)
+    ! A snow depth too shallow for InitSnowLayers to lay down any snow layer: below
+    ! dzmin(1), the thinnest a lone layer may be. Half of it rather than zero, so that
+    ! the case is "some snow, too little for a pack" rather than the zero depth
+    ! read_vertical_structure's bare allocator call uses.
+    real(r8) :: depth
+    type(vertical_structure_type) :: vs
+
+    vs = read_vertical_structure()
+    depth = 0.5_r8 * vs%dzmin(1)
+  end function empty_pack_depth
+
+  function single_layer_depth() result(depth)
+    ! A snow depth InitSnowLayers lays down as a single layer: between dzmin(1) and
+    ! dzmax_l(1), the thinnest a lone layer may be and the thickest it may grow before a
+    ! second is needed. Two thirds of the way up that range rather than the midpoint,
+    ! which at SnowHydrologySetControlForTesting's values is exactly dzmax_u(1): a single
+    ! layer wrongly given dzmax_u(1) would then still hold the whole snow depth. Two
+    ! thirds lands on no threshold of the vertical structure and sits clear of both
+    ! edges.
+    real(r8) :: depth
+    type(vertical_structure_type) :: vs
+
+    vs = read_vertical_structure()
+    depth = (vs%dzmin(1) + 2._r8*vs%dzmax_l(1)) / 3._r8
+  end function single_layer_depth
+
+  function partial_pack_depth() result(depth)
+    ! A snow depth InitSnowLayers lays down as three layers with the bottom two split
+    ! evenly, on a stock column and an NVP one alike.
+    !
+    ! Past sum(dzmax_u(1:2)) the layer search settles on three layers rather than two,
+    ! and it keeps three until sum(dzmax_u(1:3)). Within that, the bottom two are split
+    ! evenly while the depth is at most dzmax_u(1) + 2*dzmax_u(2), which is the tighter
+    ! of the two upper limits because dzmax_u(3) exceeds dzmax_u(2). The midpoint of
+    ! (sum(dzmax_u(1:2)), dzmax_u(1) + 2*dzmax_u(2)] sits clear of both edges. Three
+    ! layers is below the cap on an NVP column whenever nlevsno is at least five, so it
+    ! is the depth, not the moss slot, that sets the layer count here. (This also wants
+    ! sum(dzmax_u(1:2)) above dzmax_l(1), or the depth would fall in the single-layer
+    ! range instead; SnowHydrologySetControlForTesting's values have that.)
+    real(r8) :: depth
+    type(vertical_structure_type) :: vs
+
+    vs = read_vertical_structure()
+    depth = 0.5_r8 * (sum(vs%dzmax_u(1:2)) + (vs%dzmax_u(1) + 2._r8*vs%dzmax_u(2)))
+  end function partial_pack_depth
 
   @Test
   subroutine test_initSnowLayers_depth0_snl(this)
@@ -231,21 +326,6 @@ contains
 
     class(TestSnowHydrology), intent(inout) :: this
     real(r8), allocatable :: snow_depth(:)  ! [begc:endc]
-    real(r8), parameter :: dz_nvp = 0.02_r8
-    ! How far below the top of the moss its node sits, as a fraction of dz_nvp. A real
-    ! moss layer would put its node at the layer midpoint; this one deliberately does not,
-    ! and that is the only reason the recursion's starting slot can be tested at all. The
-    ! recursion is z(c,j) = zi(c,j) - 0.5*dz(c,j) and zi(c,j-1) = zi(c,j) - dz(c,j),
-    ! walked upward from jbot: a pass at slot 0 would overwrite the moss node with the
-    ! layer midpoint, so a node already sitting at the midpoint could not show that the
-    ! pass happened. Worse, any physically consistent moss geometry is a fixed point of
-    ! the whole recursion -- zi(c,0) = 0, dz(c,0) = dz_nvp, z(c,0) = -0.5*dz_nvp and
-    ! zi(c,-1) = -dz_nvp substituted into it reproduce themselves exactly -- so no
-    ! physical fixture could detect the guard at all, however it were asserted over. Any
-    ! fraction strictly between zero and one but not one half would do; a quarter keeps
-    ! the node inside the moss layer, where a node belongs. InitSnowLayers only ever
-    ! writes z(c,0) and never reads it, so the unphysical value feeds back into nothing.
-    real(r8), parameter :: moss_node_fraction = 0.25_r8
     integer, parameter :: my_nlevsno = 5
     ! Deep enough to fill every snow level had the moss not claimed one, which is what
     ! makes the cap the thing under test here; see overfill_depth, which derives the
@@ -311,6 +391,11 @@ contains
     @assertEqual(snl_full, col%snl(c))
     ! Soil surface datum untouched
     @assertEqual(zi_soil_before, col%zi(c,0))
+    ! Moss geometry survived. Checked ahead of the snow geometry, so that a clobbered
+    ! moss is reported as such rather than as the knock-on error in the pack above it.
+    @assertEqual(dz_moss_before, col%dz(c,j_moss))
+    @assertEqual(z_moss_before, col%z(c,j_moss))
+    @assertEqual(zi_moss_top_before, col%zi(c,jbot))
     ! Snow thickness conserved
     @assertEqual(total_snow_depth, sum(col%dz(c,jtop:jbot)), tolerance=tol)
     ! Top of the pack sits a full snow depth above the moss
@@ -323,11 +408,508 @@ contains
        @assertEqual(col%zi(c,j) - col%dz(c,j), col%zi(c,j-1), tolerance=tol)
     end do
 
-    ! moss geometry survived
+  end subroutine test_initSnowLayers_overfillPack_unevenSplit_nvp
+
+  @Test
+  subroutine test_initSnowLayers_emptyPack_stock(this)
+    ! On a stock column given too little snow for a snow pack, InitSnowLayers must leave
+    ! no snow layers and zero the geometry of every snow slot and the soil surface datum,
+    ! whatever those held before.
+    !
+    ! The snow depth is half of dzmin(1); see empty_pack_depth. InitSnowLayers prefills
+    ! the snow slots with spval before any branch runs, so a snow slot the zeroing skipped
+    ! reads back as spval. The test does not rely on that: it lays down a non-zero marker
+    ! in every snow slot of dz, z and zi, so that a skipped slot reads back non-zero even
+    ! if the prefill no longer reached the branch. Here the markers close no blind spot:
+    ! empty_pack_depth's throwaway call runs at the same jbot_sno as the real call, so a
+    ! slot the real call's zeroing skipped was skipped by the throwaway call too, and
+    ! without the markers would read back as the prefill's spval or, past the prefill's
+    ! reach, as the NaN column initialization leaves -- never as zero. What they buy is a
+    ! verdict that rests on neither column initialization nor the depth helper's
+    ! internals. zi(c,0) is the one slot the branch
+    ! writes that the prefill does not reach; its starting value is
+    ! deliberately unphysical rather than the soil surface datum of zero: the branch sets
+    ! it to zero with a line of its own, and only a non-zero starting value lets that line
+    ! be seen. The branch cycles before the node and interface recursion, so nothing
+    ! reads that value or the snow-slot markers back.
+    !
+    ! Complementary to test_initSnowLayers_emptyPack_nvp: the same snow depth, nlevsno,
+    ! starting zi(c,0) and snow-slot markers, differing only in whether the moss slot is claimed. Here the
+    ! zeroed slots run all the way down to index 0, as they did in the pre-NVP code.
+
+    class(TestSnowHydrology), intent(inout) :: this
+    real(r8), allocatable :: snow_depth(:)  ! [begc:endc]
+    integer, parameter :: my_nlevsno = 5
+    real(r8) :: total_snow_depth
+    ! No snow layers. On a stock column jbot_sno is 0, so the snow slots run from
+    ! first_slot down to index 0 and their interfaces from first_interface to -1.
+    integer, parameter :: snl_empty = 0
+    integer, parameter :: jbot = 0
+    integer, parameter :: first_slot = -my_nlevsno + 1
+    integer, parameter :: first_interface = -my_nlevsno
+    ! What zi(c,0) holds going into the call: anything but zero, so that the branch's own
+    ! zi(c,0) = 0 assignment shows.
+    real(r8), parameter :: zi_soil_marker = 7._r8
+    ! What the snow slots hold going into the call: never zero, so that a skipped slot reads
+    ! back non-zero without the verdict resting on the prefill, column initialization, or
+    ! empty_pack_depth's internals, and distinct per slot and per array, so that a
+    ! failure names the slot. The multiplier runs 2, 3, ... from first_slot (first_interface
+    ! for zi) downward, times one for dz, ten for z and a hundred for zi: dz(c,-4:0) holds
+    ! 2, 3, 4, 5, 6, z(c,-4:0) 20 to 60 and zi(c,-5:-1) 200 to 600.
+    real(r8), parameter :: dz_marker_scale = 1._r8
+    real(r8), parameter :: z_marker_scale = 10._r8
+    real(r8), parameter :: zi_marker_scale = 100._r8
+    integer :: c, j
+
+    ! Setup
+    nlevsno = my_nlevsno
+    call SnowHydrologySetControlForTesting()
+    call setup_single_veg_patch(pft_type = 1)
+    ! empty_pack_depth makes a throwaway InitSnowLayers call, which zeroes the snow slots
+    ! and zi(c,0); the markers below are laid down after it so that they survive to the
+    ! real call.
+    total_snow_depth = empty_pack_depth()
+    allocate(snow_depth(bounds%begc:bounds%endc))
+    snow_depth(:) = total_snow_depth
+    c = bounds%begc
+    col%zi(c,0) = zi_soil_marker
+    do j = first_slot, jbot
+       col%dz(c,j) = dz_marker_scale * real(j - first_slot + 2, r8)
+       col%z(c,j) = z_marker_scale * real(j - first_slot + 2, r8)
+    end do
+    do j = first_interface, jbot-1
+       col%zi(c,j) = zi_marker_scale * real(j - first_interface + 2, r8)
+    end do
+
+    ! Exercise
+    call InitSnowLayers(bounds, snow_depth)
+
+    ! Verify
+    !
+    @assertEqual(snl_empty, col%snl(c))
+    ! Snow slots zeroed
+    @assertEqual(0._r8, col%dz(c,first_slot:jbot))
+    @assertEqual(0._r8, col%z(c,first_slot:jbot))
+    @assertEqual(0._r8, col%zi(c,first_interface:jbot-1))
+    ! Soil surface datum set to zero from its marker
+    @assertEqual(0._r8, col%zi(c,0))
+
+  end subroutine test_initSnowLayers_emptyPack_stock
+
+  @Test
+  subroutine test_initSnowLayers_emptyPack_nvp(this)
+    ! On an NVP column given too little snow for a snow pack, InitSnowLayers must leave
+    ! no snow layers and zero the geometry of every snow slot and the soil surface datum,
+    ! while leaving the moss geometry untouched.
+    !
+    ! The snow depth is half of dzmin(1); see empty_pack_depth. With the index-0 slot
+    ! claimed, the snow slots are -4:-1 and their interfaces -5:-2, and the zeroing must
+    ! stop there: dz(c,0), z(c,0) and zi(c,-1) hold the moss and come back as they went
+    ! in. InitSnowLayers prefills the snow slots with spval before any branch runs, so a
+    ! snow slot the zeroing skipped reads back as spval. The test does not rely on that: it
+    ! lays down a non-zero marker in every snow slot of dz, z and zi, stopping short of the
+    ! moss, so that a skipped slot reads back non-zero even if the prefill no longer
+    ! reached the branch. Here, unlike in emptyPack_stock, the markers close a real gap:
+    ! empty_pack_depth's throwaway call runs before the test sets jbot_sno to -1, so its
+    ! zeroing reaches one slot deeper than the real call's. Without the markers, a real
+    ! call whose zeroing stopped a slot short, skipping dz and z at -1 or zi at -2, would
+    ! leave those slots holding the throwaway call's zeros, the very value the branch
+    ! writes, and only the prefill would tell a zeroed slot from a skipped one. The moss geometry
+    ! goes in as well, and the prefill stops short of it. Of the slots the branch writes,
+    ! zi(c,0) is the only one outside the snow slots, and so the only one the prefill
+    ! does not reach. It starts out deliberately
+    ! unphysical rather than at the soil surface datum of zero, because the branch sets
+    ! it to zero with a line of its own and only a non-zero starting value lets that line
+    ! be seen; it is
+    ! inconsistent with the moss top at zi(c,-1) as a result, which is harmless because
+    ! the branch cycles before the node and interface recursion, so nothing reads back
+    ! zi(c,0), the moss top or the snow-slot markers. The moss geometry here is the physical one, node at the layer midpoint: the
+    ! branch never computes a node, so there is no recursion for it to be a fixed point
+    ! of.
+    !
+    ! Complementary to test_initSnowLayers_emptyPack_stock: the same snow depth, nlevsno,
+    ! starting zi(c,0) and snow-slot markers, differing only in whether the moss slot is claimed.
+
+    class(TestSnowHydrology), intent(inout) :: this
+    real(r8), allocatable :: snow_depth(:)  ! [begc:endc]
+    integer, parameter :: my_nlevsno = 5
+    real(r8) :: total_snow_depth
+    ! No snow layers. On an NVP column jbot_sno is -1, so the snow slots run from
+    ! first_slot down to -1 and their interfaces from first_interface to -2, with the
+    ! moss at index 0 below them.
+    integer, parameter :: snl_empty = 0
+    integer, parameter :: jbot = -1
+    integer, parameter :: first_slot = -my_nlevsno + 1
+    integer, parameter :: first_interface = -my_nlevsno
+    integer, parameter :: j_moss = 0
+    ! What zi(c,0) holds going into the call: anything but zero, so that the branch's own
+    ! zi(c,0) = 0 assignment shows.
+    real(r8), parameter :: zi_soil_marker = 7._r8
+    ! What the snow slots hold going into the call: never zero, so that a slot the zeroing
+    ! skipped cannot read back as zeroed, and distinct per slot and per array, so that a
+    ! failure names the slot. The multiplier runs 2, 3, ... from first_slot (first_interface
+    ! for zi) downward, times one for dz, ten for z and a hundred for zi: dz(c,-4:-1) holds
+    ! 2, 3, 4, 5, z(c,-4:-1) 20 to 50 and zi(c,-5:-2) 200 to 500. The loops stop at jbot
+    ! and jbot-1, so no marker lands on the moss.
+    real(r8), parameter :: dz_marker_scale = 1._r8
+    real(r8), parameter :: z_marker_scale = 10._r8
+    real(r8), parameter :: zi_marker_scale = 100._r8
+    ! The moss geometry as this test's setup left it; see the overfillPack_unevenSplit_nvp
+    ! test for why it is read back out of the arrays rather than restated.
+    real(r8) :: dz_moss_before, z_moss_before, zi_moss_top_before
+    integer :: c, j
+
+    ! Setup
+    nlevsno = my_nlevsno
+    call SnowHydrologySetControlForTesting()
+    call setup_single_veg_patch(pft_type = 1)
+    ! empty_pack_depth makes a throwaway InitSnowLayers call before jbot_sno is set to -1,
+    ! so it zeroes the stock snow range, moss slot included -- dz and z at -4:0 and zi at
+    ! -5:-1 -- and zi(c,0); the markers below, zi_soil_marker included, are laid down after
+    ! it so that they survive to the real call, and the moss geometry after them overwrites
+    ! dz and z at slot 0 and zi(c,-1).
+    total_snow_depth = empty_pack_depth()
+    allocate(snow_depth(bounds%begc:bounds%endc))
+    snow_depth(:) = total_snow_depth
+    c = bounds%begc
+    col%zi(c,0) = zi_soil_marker
+    do j = first_slot, jbot
+       col%dz(c,j) = dz_marker_scale * real(j - first_slot + 2, r8)
+       col%z(c,j) = z_marker_scale * real(j - first_slot + 2, r8)
+    end do
+    do j = first_interface, jbot-1
+       col%zi(c,j) = zi_marker_scale * real(j - first_interface + 2, r8)
+    end do
+
+    ! Stand in for NVPLayerInit, which is what claims the slot in a real run
+    col%jbot_sno(c) = -1
+    col%dz(c,j_moss) = dz_nvp
+    col%z(c,j_moss) = -0.5_r8 * dz_nvp
+    col%zi(c,jbot) = -dz_nvp
+    dz_moss_before = col%dz(c,j_moss)
+    z_moss_before = col%z(c,j_moss)
+    zi_moss_top_before = col%zi(c,jbot)
+
+    ! Exercise
+    call InitSnowLayers(bounds, snow_depth)
+
+    ! Verify
+    !
+    @assertEqual(snl_empty, col%snl(c))
+    ! Moss geometry survived. Checked ahead of the snow geometry only to keep the order of
+    ! the other NVP tests: this branch lays down no pack whose errors it could explain.
     @assertEqual(dz_moss_before, col%dz(c,j_moss))
     @assertEqual(z_moss_before, col%z(c,j_moss))
     @assertEqual(zi_moss_top_before, col%zi(c,jbot))
+    ! Snow slots zeroed
+    @assertEqual(0._r8, col%dz(c,first_slot:jbot))
+    @assertEqual(0._r8, col%z(c,first_slot:jbot))
+    @assertEqual(0._r8, col%zi(c,first_interface:jbot-1))
+    ! Soil surface datum set to zero from its marker
+    @assertEqual(0._r8, col%zi(c,0))
 
-  end subroutine test_initSnowLayers_overfillPack_unevenSplit_nvp
+  end subroutine test_initSnowLayers_emptyPack_nvp
+
+  @Test
+  subroutine test_initSnowLayers_partialPack_evenSplit_stock(this)
+    ! On a stock column given snow that needs more than two layers but too few to fill
+    ! the pack, InitSnowLayers must split the bottom two layers evenly and lay the pack
+    ! down on the soil surface with geometry that closes.
+    !
+    ! The snow depth is the midpoint of the window in which InitSnowLayers settles on
+    ! three layers and splits the bottom two evenly; see partial_pack_depth. At
+    ! SnowHydrologySetControlForTesting's vertical structure that lays down 0.02 at slot
+    ! -2 and 0.0375 at each of -1 and 0. The layer count is set by the depth, well short
+    ! of the cap. The thicknesses are asserted from dzmax_u rather than as literals, for
+    ! the reason overfillPack_unevenSplit_stock gives.
+    !
+    ! Complementary to test_initSnowLayers_partialPack_evenSplit_nvp: the same snow
+    ! depth and the same nlevsno, differing only in whether the moss slot is claimed.
+
+    class(TestSnowHydrology), intent(inout) :: this
+    real(r8), allocatable :: snow_depth(:)  ! [begc:endc]
+    integer, parameter :: my_nlevsno = 5
+    real(r8) :: total_snow_depth
+    ! The three layers partial_pack_depth lays down. On a stock column jbot_sno is 0,
+    ! so the pack's top slot is snl+1 and its bottom slot is at the soil surface.
+    integer, parameter :: snl_partial = -3
+    integer, parameter :: jtop = snl_partial + 1
+    integer, parameter :: jbot = 0
+    ! The soil surface datum as this test's setup left it.
+    real(r8) :: zi_soil_before
+    ! What each of the bottom two layers should hold: the snow left over once the top
+    ! layer has taken dzmax_u(1), halved.
+    real(r8) :: even_split_dz
+    real(r8), parameter :: tol = 1.e-13_r8
+    integer :: c, j
+
+    ! Setup
+    nlevsno = my_nlevsno
+    call SnowHydrologySetControlForTesting()
+    call setup_single_veg_patch(pft_type = 1)
+    ! partial_pack_depth makes a throwaway InitSnowLayers call; the soil surface datum is
+    ! still assigned explicitly below, for the reason overfillPack_unevenSplit_stock gives.
+    total_snow_depth = partial_pack_depth()
+    allocate(snow_depth(bounds%begc:bounds%endc))
+    snow_depth(:) = total_snow_depth
+    c = bounds%begc
+    col%zi(c,0) = 0._r8 ! Normally initialized elsewhere (initVerticalMod)
+    zi_soil_before = col%zi(c,0)
+
+    ! Exercise
+    call InitSnowLayers(bounds, snow_depth)
+
+    ! Verify
+    !
+    @assertEqual(snl_partial, col%snl(c))
+    ! Soil surface datum untouched
+    @assertEqual(zi_soil_before, col%zi(c,0))
+    ! Top layer as thick as a layer with layers beneath may be
+    @assertEqual(dzmax_u(1), col%dz(c,jtop), tolerance=tol)
+    ! Bottom two layers split the rest evenly
+    even_split_dz = (total_snow_depth - dzmax_u(1)) / 2._r8
+    @assertEqual(even_split_dz, col%dz(c,jbot-1), tolerance=tol)
+    @assertEqual(even_split_dz, col%dz(c,jbot), tolerance=tol)
+    ! Snow thickness conserved
+    @assertEqual(total_snow_depth, sum(col%dz(c,jtop:jbot)), tolerance=tol)
+    ! Top of the pack sits a full snow depth above the soil surface
+    @assertEqual(-total_snow_depth, col%zi(c,jtop-1), tolerance=tol)
+
+    ! Node at layer midpoint, and the interface recursion closes
+    do j = jtop, jbot
+       @assertEqual(col%zi(c,j) - 0.5_r8*col%dz(c,j), col%z(c,j), tolerance=tol)
+       @assertEqual(col%zi(c,j) - col%dz(c,j), col%zi(c,j-1), tolerance=tol)
+    end do
+
+  end subroutine test_initSnowLayers_partialPack_evenSplit_stock
+
+  @Test
+  subroutine test_initSnowLayers_partialPack_evenSplit_nvp(this)
+    ! On an NVP column given snow that needs more than two layers but too few to fill
+    ! the pack, InitSnowLayers must split the bottom two layers evenly, rest the pack on
+    ! top of the moss rather than on the soil surface, and leave the moss geometry
+    ! untouched.
+    !
+    ! The snow depth is the midpoint of the window in which InitSnowLayers settles on
+    ! three layers and splits the bottom two evenly; see partial_pack_depth. At
+    ! SnowHydrologySetControlForTesting's vertical structure that lays down 0.02 at slot
+    ! -3 and 0.0375 at each of -2 and -1, with the moss at 0. Three layers is short of
+    ! the nlevsno-1 an NVP column may hold, so this is the case where the depth rather
+    ! than the moss slot sets the layer count.
+    !
+    ! The moss node is deliberately not the midpoint of the moss layer, for the reason
+    ! moss_node_fraction gives: a recursion that began
+    ! at slot 0 rather than at jbot would overwrite it with the midpoint.
+    !
+    ! Complementary to test_initSnowLayers_partialPack_evenSplit_stock: the same snow
+    ! depth and the same nlevsno, differing only in whether the moss slot is claimed.
+
+    class(TestSnowHydrology), intent(inout) :: this
+    real(r8), allocatable :: snow_depth(:)  ! [begc:endc]
+    integer, parameter :: my_nlevsno = 5
+    real(r8) :: total_snow_depth
+    ! The three layers partial_pack_depth lays down. On an NVP column jbot_sno is -1,
+    ! so jtop is snl itself and the pack's bottom slot is -1, with the moss just below
+    ! it at 0.
+    integer, parameter :: snl_partial = -3
+    integer, parameter :: jtop = snl_partial
+    integer, parameter :: jbot = -1
+    integer, parameter :: j_moss = 0
+    ! The moss geometry and the soil surface datum as this test's setup left them; see
+    ! overfillPack_unevenSplit_nvp for why they are read back rather than restated.
+    real(r8) :: dz_moss_before, z_moss_before, zi_moss_top_before, zi_soil_before
+    ! What each of the bottom two layers should hold: the snow left over once the top
+    ! layer has taken dzmax_u(1), halved.
+    real(r8) :: even_split_dz
+    real(r8), parameter :: tol = 1.e-13_r8
+    integer :: c, j
+
+    ! Setup
+    nlevsno = my_nlevsno
+    call SnowHydrologySetControlForTesting()
+    call setup_single_veg_patch(pft_type = 1)
+    ! partial_pack_depth makes a throwaway InitSnowLayers call; the soil surface datum is
+    ! still assigned explicitly below, for the reason overfillPack_unevenSplit_stock gives.
+    total_snow_depth = partial_pack_depth()
+    allocate(snow_depth(bounds%begc:bounds%endc))
+    snow_depth(:) = total_snow_depth
+    c = bounds%begc
+    col%zi(c,0) = 0._r8 ! Normally initialized elsewhere (initVerticalMod)
+
+    ! Stand in for NVPLayerInit, which is what claims the slot in a real run
+    col%jbot_sno(c) = -1
+    col%dz(c,j_moss) = dz_nvp
+    ! Deliberately not the midpoint of the moss layer; see moss_node_fraction.
+    col%z(c,j_moss) = -moss_node_fraction * dz_nvp
+    col%zi(c,jbot) = -dz_nvp
+    dz_moss_before = col%dz(c,j_moss)
+    z_moss_before = col%z(c,j_moss)
+    zi_moss_top_before = col%zi(c,jbot)
+    zi_soil_before = col%zi(c,0)
+
+    ! Exercise
+    call InitSnowLayers(bounds, snow_depth)
+
+    ! Verify
+    !
+    @assertEqual(snl_partial, col%snl(c))
+    ! Soil surface datum untouched
+    @assertEqual(zi_soil_before, col%zi(c,0))
+    ! Moss geometry survived. Checked ahead of the snow geometry, so that a clobbered
+    ! moss is reported as such rather than as the knock-on error in the pack above it.
+    @assertEqual(dz_moss_before, col%dz(c,j_moss))
+    @assertEqual(z_moss_before, col%z(c,j_moss))
+    @assertEqual(zi_moss_top_before, col%zi(c,jbot))
+    ! Top layer as thick as a layer with layers beneath may be
+    @assertEqual(dzmax_u(1), col%dz(c,jtop), tolerance=tol)
+    ! Bottom two layers split the rest evenly
+    even_split_dz = (total_snow_depth - dzmax_u(1)) / 2._r8
+    @assertEqual(even_split_dz, col%dz(c,jbot-1), tolerance=tol)
+    @assertEqual(even_split_dz, col%dz(c,jbot), tolerance=tol)
+    ! Snow thickness conserved
+    @assertEqual(total_snow_depth, sum(col%dz(c,jtop:jbot)), tolerance=tol)
+    ! Top of the pack sits a full snow depth above the moss
+    @assertEqual(-(dz_nvp + total_snow_depth), col%zi(c,jtop-1), tolerance=tol)
+
+    ! Node at layer midpoint, and the interface recursion closes
+    do j = jtop, jbot
+       @assertEqual(col%zi(c,j) - 0.5_r8*col%dz(c,j), col%z(c,j), tolerance=tol)
+       @assertEqual(col%zi(c,j) - col%dz(c,j), col%zi(c,j-1), tolerance=tol)
+    end do
+
+  end subroutine test_initSnowLayers_partialPack_evenSplit_nvp
+
+  @Test
+  subroutine test_initSnowLayers_singleLayer_stock(this)
+    ! On a stock column given snow enough for one layer but not two, InitSnowLayers must
+    ! lay all of it down as a single layer on the soil surface with geometry that closes.
+    !
+    ! The snow depth is two thirds of the way from dzmin(1) to dzmax_l(1); see
+    ! single_layer_depth.
+    !
+    ! Complementary to test_initSnowLayers_singleLayer_nvp: the same snow depth and the
+    ! same nlevsno, differing only in whether the moss slot is claimed.
+
+    class(TestSnowHydrology), intent(inout) :: this
+    real(r8), allocatable :: snow_depth(:)  ! [begc:endc]
+    integer, parameter :: my_nlevsno = 5
+    real(r8) :: total_snow_depth
+    ! One snow layer. On a stock column jbot_sno is 0, so the layer sits at the soil
+    ! surface, in slot 0.
+    integer, parameter :: snl_single = -1
+    integer, parameter :: jbot = 0
+    ! The soil surface datum as this test's setup left it.
+    real(r8) :: zi_soil_before
+    real(r8), parameter :: tol = 1.e-13_r8
+    integer :: c
+
+    ! Setup
+    nlevsno = my_nlevsno
+    call SnowHydrologySetControlForTesting()
+    call setup_single_veg_patch(pft_type = 1)
+    ! single_layer_depth makes a throwaway InitSnowLayers call; the soil surface datum is
+    ! still assigned explicitly below, for the reason overfillPack_unevenSplit_stock gives.
+    total_snow_depth = single_layer_depth()
+    allocate(snow_depth(bounds%begc:bounds%endc))
+    snow_depth(:) = total_snow_depth
+    c = bounds%begc
+    col%zi(c,0) = 0._r8 ! Normally initialized elsewhere (initVerticalMod)
+    zi_soil_before = col%zi(c,0)
+
+    ! Exercise
+    call InitSnowLayers(bounds, snow_depth)
+
+    ! Verify
+    !
+    @assertEqual(snl_single, col%snl(c))
+    ! Soil surface datum untouched
+    @assertEqual(zi_soil_before, col%zi(c,0))
+    ! All the snow in the one layer
+    @assertEqual(total_snow_depth, col%dz(c,jbot))
+    ! Node at layer midpoint, and the interface recursion closes
+    @assertEqual(col%zi(c,jbot) - 0.5_r8*col%dz(c,jbot), col%z(c,jbot), tolerance=tol)
+    @assertEqual(col%zi(c,jbot) - col%dz(c,jbot), col%zi(c,jbot-1), tolerance=tol)
+    ! Top of the pack sits a full snow depth above the soil surface
+    @assertEqual(-total_snow_depth, col%zi(c,jbot-1), tolerance=tol)
+
+  end subroutine test_initSnowLayers_singleLayer_stock
+
+  @Test
+  subroutine test_initSnowLayers_singleLayer_nvp(this)
+    ! On an NVP column given snow enough for one layer but not two, InitSnowLayers must
+    ! lay all of it down as a single layer on top of the moss rather than in the moss
+    ! slot, and leave the moss geometry untouched.
+    !
+    ! The snow depth is two thirds of the way from dzmin(1) to dzmax_l(1); see
+    ! single_layer_depth. The one layer belongs at slot -1; written to slot 0 instead,
+    ! the snow depth would replace the moss thickness.
+    !
+    ! The moss node is deliberately not the midpoint of the moss layer, for the reason
+    ! moss_node_fraction gives: a recursion that began
+    ! at slot 0 rather than at jbot would overwrite it with the midpoint.
+    !
+    ! Complementary to test_initSnowLayers_singleLayer_stock: the same snow depth and the
+    ! same nlevsno, differing only in whether the moss slot is claimed.
+
+    class(TestSnowHydrology), intent(inout) :: this
+    real(r8), allocatable :: snow_depth(:)  ! [begc:endc]
+    integer, parameter :: my_nlevsno = 5
+    real(r8) :: total_snow_depth
+    ! One snow layer. On an NVP column jbot_sno is -1, so the layer sits in slot -1,
+    ! with the moss just below it at 0.
+    integer, parameter :: snl_single = -1
+    integer, parameter :: jbot = -1
+    integer, parameter :: j_moss = 0
+    ! The moss geometry and the soil surface datum as this test's setup left them; see
+    ! overfillPack_unevenSplit_nvp for why they are read back rather than restated.
+    real(r8) :: dz_moss_before, z_moss_before, zi_moss_top_before, zi_soil_before
+    real(r8), parameter :: tol = 1.e-13_r8
+    integer :: c
+
+    ! Setup
+    nlevsno = my_nlevsno
+    call SnowHydrologySetControlForTesting()
+    call setup_single_veg_patch(pft_type = 1)
+    ! single_layer_depth makes a throwaway InitSnowLayers call; the soil surface datum is
+    ! still assigned explicitly below, for the reason overfillPack_unevenSplit_stock gives.
+    total_snow_depth = single_layer_depth()
+    allocate(snow_depth(bounds%begc:bounds%endc))
+    snow_depth(:) = total_snow_depth
+    c = bounds%begc
+    col%zi(c,0) = 0._r8 ! Normally initialized elsewhere (initVerticalMod)
+
+    ! Stand in for NVPLayerInit, which is what claims the slot in a real run
+    col%jbot_sno(c) = -1
+    col%dz(c,j_moss) = dz_nvp
+    ! Deliberately not the midpoint of the moss layer; see moss_node_fraction.
+    col%z(c,j_moss) = -moss_node_fraction * dz_nvp
+    col%zi(c,jbot) = -dz_nvp
+    dz_moss_before = col%dz(c,j_moss)
+    z_moss_before = col%z(c,j_moss)
+    zi_moss_top_before = col%zi(c,jbot)
+    zi_soil_before = col%zi(c,0)
+
+    ! Exercise
+    call InitSnowLayers(bounds, snow_depth)
+
+    ! Verify
+    !
+    @assertEqual(snl_single, col%snl(c))
+    ! Soil surface datum untouched
+    @assertEqual(zi_soil_before, col%zi(c,0))
+    ! Moss geometry survived. Checked ahead of the snow geometry, so that a clobbered
+    ! moss is reported as such rather than as the knock-on error in the pack above it.
+    @assertEqual(dz_moss_before, col%dz(c,j_moss))
+    @assertEqual(z_moss_before, col%z(c,j_moss))
+    @assertEqual(zi_moss_top_before, col%zi(c,jbot))
+    ! All the snow in the one layer
+    @assertEqual(total_snow_depth, col%dz(c,jbot))
+    ! Node at layer midpoint, and the interface recursion closes
+    @assertEqual(col%zi(c,jbot) - 0.5_r8*col%dz(c,jbot), col%z(c,jbot), tolerance=tol)
+    @assertEqual(col%zi(c,jbot) - col%dz(c,jbot), col%zi(c,jbot-1), tolerance=tol)
+    ! Top of the pack sits a full snow depth above the moss
+    @assertEqual(-(dz_nvp + total_snow_depth), col%zi(c,jbot-1), tolerance=tol)
+
+  end subroutine test_initSnowLayers_singleLayer_nvp
 
 end module test_SnowHydrology_initSnowLayers
