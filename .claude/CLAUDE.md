@@ -4,29 +4,6 @@ These are project conventions, not stylistic preferences. Each exists because
 violating it has cost time, destroyed a measurement, or manufactured merge
 conflicts here.
 
-## The merge target governs
-
-The `main` branch of `norway-nvp-ctsm` exists to be merged into `ctsm5.4.028_nvp`.
-Minimizing the conflict set with that branch is the governing constraint, so
-where a choice is neutral-to-bad for stock CTSM but matches the merge target,
-**match the merge target** — for design conventions and for submodule pointers
-alike. `ctsm5.4.028_nvp` pins `ccs_config` at `b6387972b` (fork
-`samsrabin/ccs_config_cesm`) and `cdeps` at `42f9a6b06`, in both `.gitmodules`
-and the gitlinks; this branch matches those deliberately, even though the
-`cdeps` bump rewrites the shared `CLM_USRDAT` 1PT stream into three split
-streams whose forcing-file pattern does not match the files on disk. The ALP2
-compset is `DATM%GSWP3v1` and is unaffected by that.
-
-Before proposing that we diverge from `ctsm5.4.028_nvp` on anything, check the
-worktree at `.worktrees/ctsm5.4.028_nvp` for what it does, and state the merge
-cost of diverging. "This would break a stock CTSM test" is a fact worth
-reporting, not a reason to diverge on its own.
-
-Add no `ExpectedTestFails.xml` entries in advance for a submodule bump. If an
-`aux_clm` or `fates` run produces unexpected failures, the submodule updates are
-the first thing to check; speculative expected-fail entries would only mask that
-signal.
-
 ## Check the tracker before raising a problem
 
 Before raising anything that looks like an issue, check whether it is already tracked at `samsrabin/norway-nvp-ctsm`: open **and closed** issues, and open PRs. If it is, cite the number rather than re-raising it. If it is not, report it to the user; never open an issue yourself.
