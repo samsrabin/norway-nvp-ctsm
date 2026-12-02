@@ -5,8 +5,10 @@ name: git-fleximod test
 #
 on:
   push:
-    # Run when a change to any is pushed to any branch. Without the "branches:" line, for some reason this will be run whenever a tag is pushed, even if no files are changed.
-    branches: ['*']
+    # Only on pushes to main because we're opening dev branches in the upstream; with '*' we'd
+    # get double runs on every PR.
+    # TODO BEFORE MERGING TO CTSM: CHANGE BACK TO branches: ['*'] (CTSM's main branch is master)
+    branches: ['main']
   pull_request:
 
 jobs:
