@@ -383,6 +383,11 @@ contains
     @assertEqual(snl_full, col%snl(c))
     ! Soil surface datum untouched
     @assertEqual(zi_soil_before, col%zi(c,0))
+    ! Moss geometry survived. Checked ahead of the snow geometry, so that a clobbered
+    ! moss is reported as such rather than as the knock-on error in the pack above it.
+    @assertEqual(dz_moss_before, col%dz(c,j_moss))
+    @assertEqual(z_moss_before, col%z(c,j_moss))
+    @assertEqual(zi_moss_top_before, col%zi(c,jbot))
     ! Snow thickness conserved
     @assertEqual(total_snow_depth, sum(col%dz(c,jtop:jbot)), tolerance=tol)
     ! Top of the pack sits a full snow depth above the moss
@@ -394,11 +399,6 @@ contains
        @assertEqual(col%zi(c,j) - 0.5_r8*col%dz(c,j), col%z(c,j), tolerance=tol)
        @assertEqual(col%zi(c,j) - col%dz(c,j), col%zi(c,j-1), tolerance=tol)
     end do
-
-    ! moss geometry survived
-    @assertEqual(dz_moss_before, col%dz(c,j_moss))
-    @assertEqual(z_moss_before, col%z(c,j_moss))
-    @assertEqual(zi_moss_top_before, col%zi(c,jbot))
 
   end subroutine test_initSnowLayers_overfillPack_unevenSplit_nvp
 
@@ -492,10 +492,9 @@ contains
 
     class(TestSnowHydrology), intent(inout) :: this
     real(r8), allocatable :: snow_depth(:)  ! [begc:endc]
-    ! Chosen to match no snow thickness or depth any test of this file's empty-pack,
-    ! partial-pack or single-layer cases lays down (0.005, 0.02, 0.0233..., 0.0375 and 0.095 at
-    ! SnowHydrologySetControlForTesting's vertical structure), so that a snow value
-    ! written into the moss slot changes the moss thickness instead of reproducing it.
+    ! The only values this branch writes into dz are zero and the spval prefill, so any
+    ! moss thickness other than those two shows a write that reached the moss slot. The
+    ! value is the one the other NVP tests use, so that the moss is the same everywhere.
     real(r8), parameter :: dz_nvp = 0.045_r8
     integer, parameter :: my_nlevsno = 5
     real(r8) :: total_snow_depth
@@ -542,8 +541,8 @@ contains
     ! Verify
     !
     @assertEqual(snl_empty, col%snl(c))
-    ! Moss geometry survived. Checked ahead of the snow geometry, so that a clobbered
-    ! moss is reported as such rather than as the knock-on error in the pack above it.
+    ! Moss geometry survived. Checked ahead of the snow geometry only to keep the order of
+    ! the other NVP tests: this branch lays down no pack whose errors it could explain.
     @assertEqual(dz_moss_before, col%dz(c,j_moss))
     @assertEqual(z_moss_before, col%z(c,j_moss))
     @assertEqual(zi_moss_top_before, col%zi(c,jbot))
