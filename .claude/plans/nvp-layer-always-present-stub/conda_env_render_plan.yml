@@ -1,0 +1,11 @@
+# Environment for render_plan.py, which renders plan/*.md into plan.html.
+# Create it from the repository root with:
+#   conda env create -f .claude/plans/nvp-layer-always-present-stub/conda_env_render_plan.yml
+name: nvp_plan_render
+channels:
+  - conda-forge
+dependencies:
+  - python=3.13.18
+  - pip=26.2.2
+  - pip:
+    - -r requirements.txt

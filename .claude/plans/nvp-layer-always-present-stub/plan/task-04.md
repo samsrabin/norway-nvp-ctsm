@@ -1,0 +1,22 @@
+### Task 4: NVP state/flux/diagnostic variables + history fields
+
+**Files:**
+- Modify: `src/biogeophys/TemperatureType.F90` (`t_nvp_col` + restart `T_NVP` + history `T_NVP`), `src/biogeophys/WaterStateType.F90` (`h2onvp_col` + restart/history `H2ONVP`), `src/biogeophys/WaterDiagnosticBulkType.F90` (`fwet_nvp_col` + restart/history `FWET_NVP`; `vwc_nvp_col` + history `VWC_NVP`), `src/biogeophys/WaterDiagnosticType.F90` (`qg_nvp_col` — generic, alongside `qg_col`), `src/biogeophys/WaterFluxBulkType.F90` (`qflx_ev_nvp_patch/_col/_eff_col`, `qflx_nvp_infl_col`, `qflx_nvp_drain_col` + their history fields, all `inactive`), **`src/biogeophys/WaterFluxType.F90` (`qflx_nvp_to_snow_col` — the GENERIC type, not bulk)**, `src/biogeophys/EnergyFluxType.F90` (`eflx_sh_nvp_patch` + history `EFLX_SH_NVP`), `src/biogeophys/SolarAbsorbedType.F90` (`sabg_nvp_patch`)
+
+**Interfaces:**
+- Consumes: `use_nvp`.
+- Produces: the variables above. History/restart registration guarded `if (use_nvp)` — that guard is sufficient on its own, because Task 3's `JBOT_SNO` probe already `endrun`s when `use_nvp=T` meets a file lacking the NVP variables, so `T_NVP`/`H2ONVP`/`FWET_NVP` can never be read from a file without them. Do not add redundant probes.
+- **Placement is load-bearing, verified against the code (Step 0):**
+  - `qflx_nvp_to_snow_col` → **generic `WaterFluxType`**. `BalanceCheck` takes `class(waterflux_type), intent(in)` (`BalanceCheckMod.F90:445`), and `qflx_snow_drain_col` — its sibling in the same `snow_sources` sum — lives in the generic type. In the bulk type it is invisible to the generic check, forcing Task 14 into the `select type` downcast spec §5 forbids.
+  - `qflx_ev_nvp_*` → **bulk**, alongside `qflx_ev_snow`/`_soil`/`_h2osfc`.
+  - `qflx_nvp_infl_col`, `qflx_nvp_drain_col` → **bulk**; both Task 13 consumers (`Infiltration`, `SetQflxInputs`) take concrete `type(waterfluxbulk_type)`.
+  - `qg_nvp_col` → **generic `WaterDiagnosticType`**, alongside `qg_col`.
+- **Zero-init, expressed as the CTSM idiom.** New flux variables initialize to `0._r8`, not `nan` — but write it as `AllocateVar1d(..., ival = 0.0_r8)` where that helper is used, which is exactly how CTSM already initializes conditionally-set fluxes (`qflx_solidevap_from_top_layer_patch`/`_col`, `WaterFluxType.F90:185,208`). This is the house convention for fluxes not written every timestep on every element, not a departure from it.
+
+  **Zeroing must also happen in `InitCold`, or the zero-init is decorative.** The sequence is `InitAllocate → InitHistory → InitCold`, and `InitHistory` fills each registered variable with `spval`. `qflx_snow_drain_col` shows the required three-part pattern: `spval` in `InitHistory` (`WaterFluxType.F90:646`), `0._r8` in `InitCold` (`:910`), `0._r8` again on `.not. readvar` (`:976`). Consumers sum these over every column or patch, not only NVP ones, so a surviving `spval` puts `1.e36` into the first `snow_sources` sum. (An earlier draft of this bullet claimed zero-init was needed to keep the `use_nvp=.false.`-with-tracers configuration consistent. That was wrong: `CompareBulkToTracer` treats nan-vs-nan as equal and short-circuits `0 == 0`, so tracers were never the reason.)
+
+- [x] **Step 0: Plan review — DONE.** Two resolutions, folded into Files and Interfaces above. (1) `qflx_nvp_to_snow_col` moves from the bulk type to the generic `WaterFluxType`, because `BalanceCheck` takes `class(waterflux_type)` — leaving it in bulk would force Task 14 into the `select type` downcast spec §5 forbids. The other placements were checked against the code and are correct as written. (2) Zero-init is kept, and the earlier characterization of it as a departure from CTSM convention was wrong: `AllocateVar1d` accepts `ival`, and CTSM already passes `ival = 0.0_r8` for conditionally-set fluxes, which is exactly what these are. It also keeps the legal `use_nvp=.false.` + tracers-on configuration consistent, since `AllocateVar1d` enrolls every variable in the water-tracer container.
+
+- [x] **Step 1:** For each file, read their diff (`git diff ctsm5.4.028..HEAD -- <file>` in the worktree) and port the member/alloc/history/restart additions with the placement and init rules above. Skip anything referencing FATES or `UpdateNVPLayer`.
+- [x] **Step 2: Run build check.**
+- [x] **Step 3: Commit** `git commit -am "Add NVP state, flux, and diagnostic variables with history/restart"` → review/approval gate.

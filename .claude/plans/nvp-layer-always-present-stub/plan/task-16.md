@@ -1,0 +1,24 @@
+### Task 16: Unit-test coverage audit
+
+**In brief.** Task 16 no longer batches unit tests — Global Constraints now require each task to write and commit its tests *before* its implementation, at Step 0a, and to bring them to green without editing them. What is left here is the audit: review the coverage accumulated across Tasks 5-15 against the spec, name what is untested, and close the gaps. The one case that was still queued in this task — `CombineSnowLayers` on an NVP column where the bottom layer vanishes, depositing into the moss when it has thickness and passing through to soil when it does not, booking `qflx_sl_top_soil` either way — moves to the task that first makes it writable, which is the one that gives the moss water to hold.
+
+**This case is worth the audit on its own.** `BalanceCheckMod.F90:764` gates the snow balance on `snl < 0` and forces `errh2osno = 0` otherwise, and `BalanceCheck` runs after `HydrologyNoDrainage` — so on the timestep the last snow layer dissolves, `snl` is already 0 and the check is skipped. `errh2o` still closes, and cannot tell "into the moss" from "into soil layer 1" because both are inside the column total. A unit test is the only thing that can pin it.
+
+**Files:**
+- Modify: `src/unit_test_shr/unittestSubgridMod.F90` (:471-493 `init_nlevsno` area — add optional `jbot_sno` setup), `src/biogeophys/test/SnowHydrology_test/*`, `src/biogeophys/test/TotalWaterAndHeat_test/*`, `src/biogeophys/test/Balance_test/*` (run existing suites both ways; add NVP-specific cases)
+
+- [ ] **Step 0: Plan review (orchestrator; do not delegate).** Read this task's text against the spec and the code it touches. **STOP** and put to the user: clarifying questions, problems foreseen, cleanup the task text needs, unmet dependencies. Write the resolutions into this plan file before dispatching the implementer. Known going in: the ordering question that used to sit here is settled — tests land with the code they cover, per Global Constraints, and this task is the audit rather than the batch. The test-authoring rules that used to sit here are also in Global Constraints, so every task carries them.
+
+- [ ] **Step 1 — audit.** Walk the spec's requirement list against the tests that now exist, and produce a written table: requirement, the test that pins it, and the mutation that proves the test has teeth. Any row backed by neither a red-first history nor a mutation is not covered, whatever the assertions look like. Close what is missing here. **Every test this task itself writes is necessarily green-throughout** — it covers code that already exists and already works, so there is no red to record — which means all of them owe mutation evidence, and the "cut it if no evidence can be produced" rule bites harder here than anywhere else.
+  - Specific things to check, because each was invisible to the suites at the time it was written: the `CombineSnowLayers` vanishing-bottom-layer hand-off (see above); the moss slot excluded from `CalculateTotalH2osno`; `TotalWaterAndHeat` counting moss water and heat exactly once at both `snl == 0` and `snl < 0`; and the interface-recursion guards in `DivideSnowLayers` and `InitSnowLayers`.
+  - Confirm the fixtures still hold their reasons. `test_total_water_and_heat.pf`'s `ComputeLiqIceMass_nvp`/`_stock` and `test_WaterState_CalculateTotalH2osno.pf`'s `totalH2osno_nvp`/`_nvpNoSnowLayers` are what stop Task 14 from moving the moss slot out of the column total or counting it twice; they must not be weakened.
+- [ ] **Step 2:** Run the pFUnit suites (the standard per-commit unit-test command from the Execution Process — from `src/`, `qcmd -- ../cime/scripts/fortran_unit_testing/run_tests.py --build-dir unit_tests.temp`) with the new cases included.
+- [ ] **Step 3: Commit** → review/approval gate. Stage explicitly; never `git commit -a` (see Execution Process). This task's commits are all test commits, so they are standalone and **never amended once run**: a review finding against one of them becomes a further commit, not an amendment.
+
+**Testing changes and expectations.**
+
+- **Suites.** `aux_clm` and `fates` pass, every pre-existing test bit-for-bit against the previous baseline. All NVP entries pass and compare b4b against the most recent baseline containing them; this task changes no model code.
+- **Answer changes.** None. The audit adds tests and, where it finds gaps, the tests that close them — it does not change behaviour.
+- **Tests added or changed.** Unit tests only, as the audit dictates. If the audit concludes a requirement genuinely needs a *system* test, adding one makes this a baseline-generating task; say so explicitly rather than letting it pass unnoticed.
+- **Expected fails.** None; none should exist by this point.
+- **Baselines.** No new baseline unless the audit adds a system test.

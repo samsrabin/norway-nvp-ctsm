@@ -1,0 +1,186 @@
+# TODO BEFORE MERGING TO CTSM: DELETE THIS WORKFLOW, and restore the workflows this branch deleted: git checkout ctsm5.4.028 -- $(git diff --diff-filter=D --name-only ctsm5.4.028 -- .github/workflows)
+#
+# Renders the NVP stub plan (.claude/plans/nvp-layer-always-present-stub/plan/*.md) into plan.html.
+# - On a PR, job "rerender" commits a regenerated plan.html to the PR branch if the committed one is
+#   stale. A PR from a fork can't be pushed to, so there the job fails and names the command to run.
+# - On a push to main (or a manual run), job "deploy" renders the plan and publishes it to GitHub
+#   Pages. It renders from the sources rather than publishing the committed plan.html, so the page is
+#   right even after a push that skipped the re-render.
+
+name: Render and publish the NVP stub plan
+
+on:
+  pull_request:
+    paths:
+      - '.claude/plans/nvp-layer-always-present-stub/**'
+      - '.github/workflows/nvp-plan.yml'
+  push:
+    branches: ['main']
+    paths:
+      - '.claude/plans/nvp-layer-always-present-stub/**'
+      - '.github/workflows/nvp-plan.yml'
+  # To re-run a deploy by hand: to republish, or if Pages wasn't enabled when the merge to main
+  # landed. (The first deploy comes from that merge, since "Run workflow" only appears once this
+  # file is on the default branch.) The github-pages environment refuses a run from any branch but
+  # main.
+  workflow_dispatch:
+
+# No permissions by default; each job grants only what it needs.
+permissions: {}
+
+env:
+  PLAN_DIR: .claude/plans/nvp-layer-always-present-stub
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+
+  rerender:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # A newer push to the same PR supersedes this run.
+    concurrency:
+      group: nvp-plan-rerender-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    env:
+      # PR-controlled values reach scripts only through the environment, never interpolated into them.
+      HEAD_REF: ${{ github.head_ref }}
+      HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+      BASE_REPO: ${{ github.repository }}
+    steps:
+      # Check out the PR branch itself, not the merge commit, so a new commit goes on top of it. A
+      # branch ref gives a local branch rather than a detached HEAD, and the push below names its
+      # target explicitly anyway. The token isn't stored in .git/config, and only the push step
+      # below has it in its environment, not the steps that run the PR's own code (its
+      # requirements.txt and render_plan.py). That guards against exposing the token by accident,
+      # not against a PR written to take it: code from the render step can leave a git hook, a
+      # $GITHUB_PATH entry, or a $GITHUB_ENV variable that then runs in the push step.
+      - name: Check out the PR branch
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          ref: ${{ github.head_ref }}
+          submodules: false
+          persist-credentials: false
+
+      # The runner image doesn't provide conda, so setup-miniconda installs a pinned Miniforge. As in
+      # setup-miniconda's README ("Caching environments"), it gets no environment-file: the env is
+      # built in a later step, which a cache hit skips. Unlike the README, the cache key has no date.
+      # The env yml leaves python's and pip's dependencies to the solver, but every version the
+      # rendered output depends on is pinned: Python, and the full pip closure in requirements.txt,
+      # whose pins render_plan.py checks the installed versions against. So a cached env can't
+      # drift in a way that changes plan.html.
+      - name: Install conda
+        uses: conda-incubator/setup-miniconda@2defc80cc6f4028b1780c50faf08dd505d698976  # v3
+        with:
+          activate-environment: nvp_plan_render
+          channels: conda-forge
+          auto-activate-base: false
+          miniforge-version: 26.9.4-2
+
+      - name: Cache the conda environment
+        id: conda-env-cache
+        uses: actions/cache@2f8e54208210a422b2efd51efaa6bd6d7ca8920f  # v3
+        with:
+          path: ${{ env.CONDA }}/envs
+          key: conda-${{ runner.os }}--${{ runner.arch }}--${{ hashFiles('.claude/plans/nvp-layer-always-present-stub/conda_env_render_plan.yml', '.claude/plans/nvp-layer-always-present-stub/requirements.txt') }}
+
+      - name: Build the conda environment
+        if: steps.conda-env-cache.outputs.cache-hit != 'true'
+        run: conda env update -n nvp_plan_render -f "$PLAN_DIR/conda_env_render_plan.yml"
+
+      - name: Render the plan
+        run: conda run -n nvp_plan_render python "$PLAN_DIR/render_plan.py"
+
+      - name: Commit and push plan.html if it changed
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          plan_html="$PLAN_DIR/plan.html"
+          if [[ -z "$(git status --porcelain -- "$plan_html")" ]]; then
+            echo "plan.html is up to date; nothing to do."
+            exit 0
+          fi
+          git --no-pager diff --stat -- "$plan_html"
+          if [[ "$HEAD_REPO" != "$BASE_REPO" ]]; then
+            echo "::error file=$plan_html::plan.html is out of date, and this workflow can't push to a PR from a fork. From the repository root, run 'conda run -n nvp_plan_render python $PLAN_DIR/render_plan.py', then commit and push $plan_html."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "$plan_html"
+          git commit -m "Regenerate the rendered NVP stub plan"
+          # Authenticate this one push the way actions/checkout would, but through git's
+          # GIT_CONFIG_* environment variables, so the token is never written to .git/config and
+          # never appears on a command line.
+          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+          GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="$auth_header" \
+            git push origin "HEAD:refs/heads/$HEAD_REF"
+
+  deploy:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # Allow only one deployment at a time. Don't cancel one in progress; a run queued behind it
+    # replaces any older queued run.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          submodules: false
+          persist-credentials: false
+
+      # Install conda and build or restore the env as in job rerender.
+      - name: Install conda
+        uses: conda-incubator/setup-miniconda@2defc80cc6f4028b1780c50faf08dd505d698976  # v3
+        with:
+          activate-environment: nvp_plan_render
+          channels: conda-forge
+          auto-activate-base: false
+          miniforge-version: 26.9.4-2
+
+      - name: Cache the conda environment
+        id: conda-env-cache
+        uses: actions/cache@2f8e54208210a422b2efd51efaa6bd6d7ca8920f  # v3
+        with:
+          path: ${{ env.CONDA }}/envs
+          key: conda-${{ runner.os }}--${{ runner.arch }}--${{ hashFiles('.claude/plans/nvp-layer-always-present-stub/conda_env_render_plan.yml', '.claude/plans/nvp-layer-always-present-stub/requirements.txt') }}
+
+      - name: Build the conda environment
+        if: steps.conda-env-cache.outputs.cache-hit != 'true'
+        run: conda env update -n nvp_plan_render -f "$PLAN_DIR/conda_env_render_plan.yml"
+
+      - name: Render the plan
+        run: conda run -n nvp_plan_render python "$PLAN_DIR/render_plan.py"
+
+      - name: Assemble the site
+        run: |
+          mkdir -p _site
+          cp "$PLAN_DIR/plan.html" _site/index.html
+
+      - name: Set up Pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b  # v5
+
+      - name: Upload the site
+        uses: actions/upload-pages-artifact@0252fc4ba7626f0298f0cf00902a25c6afc77fa8  # v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@f33f41b675f0ab2dc5a6863c9a170fe83af3571e  # v4
