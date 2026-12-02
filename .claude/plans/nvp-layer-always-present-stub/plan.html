@@ -88,10 +88,10 @@ button {
   font-size: 12px; line-height: 1; padding: 3px 8px; border-radius: 999px;
   border: 1px solid var(--hairline); color: var(--ink); background: var(--surface); white-space: nowrap;
 }
-.pill .icon { width: 9px; height: 9px; border-radius: 50%; }
-.pill.done .icon { background: var(--done); }
-.pill.in-progress .icon { border: 2px solid var(--in-progress); background: linear-gradient(90deg, var(--in-progress) 50%, transparent 50%); }
-.pill.todo .icon { border: 2px solid var(--todo); }
+.icon { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.pill.done .icon, .icon.done { background: var(--done); }
+.pill.in-progress .icon, .icon.in-progress { border: 2px solid var(--in-progress); background: linear-gradient(90deg, var(--in-progress) 50%, transparent 50%); }
+.pill.todo .icon, .icon.todo { border: 2px solid var(--todo); }
 
 nav.toc ul { list-style: none; margin: 0; padding: 0; }
 nav.toc ul ul { padding-left: 16px; }
@@ -102,7 +102,7 @@ a.toc-link {
 }
 .toc-plain a.toc-link { grid-template-columns: minmax(0, 1fr); }
 a.toc-link:hover { background: var(--code-bg); }
-a.toc-link .pill { min-width: 8em; align-self: center; }
+a.toc-link > .icon { align-self: start; margin-top: 6px; }
 nav.toc li.done > a.toc-link .toc-title { color: var(--ink-2); }
 
 details.sec { background: var(--surface); border: 1px solid var(--hairline); border-radius: 8px; margin: 10px 0; }
@@ -131,7 +131,7 @@ li.task-list-item:not(.checked) { color: var(--ink); }
 <aside class="side">
 <header class="page">
 <p class="page-title">NVP Stub Implementation Plan (executes <code>spec.md</code>)</p>
-<p class="tally"><strong>13</strong> done · <strong>1</strong> in progress · <strong>14</strong> to do</p>
+<p class="tally"><strong>12</strong> done · <strong>2</strong> in progress · <strong>14</strong> to do</p>
 <div class="overall"><span class="meter big" role="img" aria-label="78 of 186 steps ticked" title="78 of 186 steps ticked (42%)"><span class="fill" style="width:41.94%"></span></span><span class="count">78 of 186 steps ticked</span></div>
 <div class="buttons"><button type="button" id="expand-all">Expand all</button><button type="button" id="collapse-all">Collapse all</button></div>
 </header>
@@ -141,63 +141,63 @@ li.task-list-item:not(.checked) { color: var(--ink); }
 <li class="toc-plain"><a class="toc-link" href="#nvp-stub-implementation-plan-executes-specmd"><span class="toc-title">NVP Stub Implementation Plan (executes <code>spec.md</code>)</span></a></li>
 <li class="toc-plain"><a class="toc-link" href="#global-constraints"><span class="toc-title">Global Constraints</span></a></li>
 <li class="toc-plain"><a class="toc-link" href="#execution-process-user-mandated--applies-to-every-task"><span class="toc-title">Execution Process (user-mandated — applies to every task)</span></a></li>
-<li class="done"><a class="toc-link" href="#task-0-checkout-confirmation-verification-harness-merge_notes"><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><span class="toc-title">Task 0: Checkout confirmation, verification harness, MERGE_NOTES</span><span class="count">7/7</span></a>
+<li class="done"><a class="toc-link" href="#task-0-checkout-confirmation-verification-harness-merge_notes"><span class="icon done" role="img" aria-label="Done" title="Done"></span><span class="toc-title">Task 0: Checkout confirmation, verification harness, MERGE_NOTES</span><span class="count">7/7</span></a>
 </li>
-<li class="done"><a class="toc-link" href="#task-1-use_nvp-namelist--nvpparamsmod"><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><span class="toc-title">Task 1: <code>use_nvp</code> namelist + <code>NVPParamsMod</code></span><span class="count">7/7</span></a>
+<li class="done"><a class="toc-link" href="#task-1-use_nvp-namelist--nvpparamsmod"><span class="icon done" role="img" aria-label="Done" title="Done"></span><span class="toc-title">Task 1: <code>use_nvp</code> namelist + <code>NVPParamsMod</code></span><span class="count">7/7</span></a>
 </li>
-<li class="done"><a class="toc-link" href="#task-2-columntype-members-and-query-functions"><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><span class="toc-title">Task 2: ColumnType members and query functions</span><span class="count">5/5</span></a>
+<li class="done"><a class="toc-link" href="#task-2-columntype-members-and-query-functions"><span class="icon done" role="img" aria-label="Done" title="Done"></span><span class="toc-title">Task 2: ColumnType members and query functions</span><span class="count">5/5</span></a>
 </li>
-<li class="done"><a class="toc-link" href="#task-3-nvplayerdynamicsmod--static-init-restart-cold-start"><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><span class="toc-title">Task 3: <code>NVPLayerDynamicsMod</code> — static init, restart, cold start</span><span class="count">6/6</span></a>
+<li class="done"><a class="toc-link" href="#task-3-nvplayerdynamicsmod--static-init-restart-cold-start"><span class="icon done" role="img" aria-label="Done" title="Done"></span><span class="toc-title">Task 3: <code>NVPLayerDynamicsMod</code> — static init, restart, cold start</span><span class="count">6/6</span></a>
 </li>
-<li class="done"><a class="toc-link" href="#task-4-nvp-statefluxdiagnostic-variables--history-fields"><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><span class="toc-title">Task 4: NVP state/flux/diagnostic variables + history fields</span><span class="count">4/4</span></a>
+<li class="done"><a class="toc-link" href="#task-4-nvp-statefluxdiagnostic-variables--history-fields"><span class="icon done" role="img" aria-label="Done" title="Done"></span><span class="toc-title">Task 4: NVP state/flux/diagnostic variables + history fields</span><span class="count">4/4</span></a>
 </li>
-<li class="done"><a class="toc-link" href="#task-5-snow-layer-lifecycle-reindex-snowhydrologymod-part-1"><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><span class="toc-title">Task 5: Snow layer lifecycle reindex (SnowHydrologyMod part 1)</span><span class="count">35/35</span></a>
+<li class="in-progress"><a class="toc-link" href="#task-5-snow-layer-lifecycle-reindex-snowhydrologymod-part-1"><span class="icon in-progress" role="img" aria-label="In progress" title="In progress"></span><span class="toc-title">Task 5: Snow layer lifecycle reindex (SnowHydrologyMod part 1)</span><span class="count">48/57</span></a>
 <ul>
-<li class="done"><a class="toc-link" href="#task-5a-snow-pack-creation-and-cold-start-placement"><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><span class="toc-title">Task 5a: Snow pack creation and cold-start placement</span><span class="count">6/6</span></a>
+<li class="done"><a class="toc-link" href="#task-5a-snow-pack-creation-and-cold-start-placement"><span class="icon done" role="img" aria-label="Done" title="Done"></span><span class="toc-title">Task 5a: Snow pack creation and cold-start placement</span><span class="count">6/6</span></a>
 </li>
-<li class="done"><a class="toc-link" href="#task-5b-combinesnowlayers"><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><span class="toc-title">Task 5b: <code>CombineSnowLayers</code></span><span class="count">9/9</span></a>
+<li class="done"><a class="toc-link" href="#task-5b-combinesnowlayers"><span class="icon done" role="img" aria-label="Done" title="Done"></span><span class="toc-title">Task 5b: <code>CombineSnowLayers</code></span><span class="count">9/9</span></a>
 </li>
-<li class="done"><a class="toc-link" href="#task-5c-dividesnowlayers-and-the-rest-of-the-snow-lifecycle"><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><span class="toc-title">Task 5c: <code>DivideSnowLayers</code> and the rest of the snow lifecycle</span><span class="count">10/10</span></a>
+<li class="done"><a class="toc-link" href="#task-5c-dividesnowlayers-and-the-rest-of-the-snow-lifecycle"><span class="icon done" role="img" aria-label="Done" title="Done"></span><span class="toc-title">Task 5c: <code>DivideSnowLayers</code> and the rest of the snow lifecycle</span><span class="count">10/10</span></a>
 </li>
-<li class="done"><a class="toc-link" href="#task-5d-pfunit-coverage-for-the-task-5c-reindex"><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><span class="toc-title">Task 5d: pFUnit coverage for the Task 5c reindex</span><span class="count">10/10</span></a>
+<li class="done"><a class="toc-link" href="#task-5d-pfunit-coverage-for-the-task-5c-reindex"><span class="icon done" role="img" aria-label="Done" title="Done"></span><span class="toc-title">Task 5d: pFUnit coverage for the Task 5c reindex</span><span class="count">10/10</span></a>
+</li>
+<li class="done"><a class="toc-link" href="#task-5e-bedrock-indexing-fix-from-adrianna-moss-grass-pft"><span class="icon done" role="img" aria-label="Done" title="Done"></span><span class="toc-title">Task 5e: Bedrock indexing fix from <code>adrianna-moss-grass-pft</code></span><span class="count">2/2</span></a>
+</li>
+<li class="done"><a class="toc-link" href="#task-5f-ccs_config-and-cdeps-pointers-for-the-alp2-grid"><span class="icon done" role="img" aria-label="Done" title="Done"></span><span class="toc-title">Task 5f: <code>ccs_config</code> and <code>cdeps</code> pointers for the ALP2 grid</span><span class="count">3/3</span></a>
+</li>
+<li class="done"><a class="toc-link" href="#task-5g-pfunit-coverage-for-the-task-5a-reindex"><span class="icon done" role="img" aria-label="Done" title="Done"></span><span class="toc-title">Task 5g: pFUnit coverage for the Task 5a reindex</span><span class="count">8/8</span></a>
+</li>
+<li class="todo"><a class="toc-link" href="#task-5h-lay-down-the-moss-slot-through-nvplayerinit-in-the-snow-geometry-tests"><span class="icon todo" role="img" aria-label="To do" title="To do"></span><span class="toc-title">Task 5h: Lay down the moss slot through <code>NVPLayerInit</code> in the snow-geometry tests</span><span class="count">0/9</span></a>
 </li>
 </ul>
 </li>
-<li class="done"><a class="toc-link" href="#task-5e-bedrock-indexing-fix-from-adrianna-moss-grass-pft"><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><span class="toc-title">Task 5e: Bedrock indexing fix from <code>adrianna-moss-grass-pft</code></span><span class="count">2/2</span></a>
+<li class="todo"><a class="toc-link" href="#task-6-percolation-drain-capping-aerosols-snowhydrologymod-part-2--aerosolmod"><span class="icon todo" role="img" aria-label="To do" title="To do"></span><span class="toc-title">Task 6: Percolation, drain, capping, aerosols (SnowHydrologyMod part 2 + AerosolMod)</span><span class="count">0/9</span></a>
 </li>
-<li class="done"><a class="toc-link" href="#task-5f-ccs_config-and-cdeps-pointers-for-the-alp2-grid"><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><span class="toc-title">Task 5f: <code>ccs_config</code> and <code>cdeps</code> pointers for the ALP2 grid</span><span class="count">3/3</span></a>
+<li class="todo"><a class="toc-link" href="#task-7-thermal-properties--heat-diffusion-factors-soiltemperaturemod-part-1"><span class="icon todo" role="img" aria-label="To do" title="To do"></span><span class="toc-title">Task 7: Thermal properties + heat-diffusion factors (SoilTemperatureMod part 1)</span><span class="count">0/12</span></a>
 </li>
-<li class="done"><a class="toc-link" href="#task-5g-pfunit-coverage-for-the-task-5a-reindex"><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><span class="toc-title">Task 5g: pFUnit coverage for the Task 5a reindex</span><span class="count">8/8</span></a>
+<li class="todo"><a class="toc-link" href="#task-8-banded-matrix-rhs-assembly-jtop-soiltemperaturemod-part-2"><span class="icon todo" role="img" aria-label="To do" title="To do"></span><span class="toc-title">Task 8: Banded matrix, RHS, assembly, jtop (SoilTemperatureMod part 2)</span><span class="count">0/9</span></a>
 </li>
-<li class="todo"><a class="toc-link" href="#task-5h-lay-down-the-moss-slot-through-nvplayerinit-in-the-snow-geometry-tests"><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><span class="toc-title">Task 5h: Lay down the moss slot through <code>NVPLayerInit</code> in the snow-geometry tests</span><span class="count">0/9</span></a>
+<li class="todo"><a class="toc-link" href="#task-9-phase-change-soiltemperaturemod-part-3"><span class="icon todo" role="img" aria-label="To do" title="To do"></span><span class="toc-title">Task 9: Phase change (SoilTemperatureMod part 3)</span><span class="count">0/7</span></a>
 </li>
-<li class="todo"><a class="toc-link" href="#task-6-percolation-drain-capping-aerosols-snowhydrologymod-part-2--aerosolmod"><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><span class="toc-title">Task 6: Percolation, drain, capping, aerosols (SnowHydrologyMod part 2 + AerosolMod)</span><span class="count">0/9</span></a>
+<li class="todo"><a class="toc-link" href="#task-10-ground-temperature-blends--surface-humidity"><span class="icon todo" role="img" aria-label="To do" title="To do"></span><span class="toc-title">Task 10: Ground temperature blends + surface humidity</span><span class="count">0/6</span></a>
 </li>
-<li class="todo"><a class="toc-link" href="#task-7-thermal-properties--heat-diffusion-factors-soiltemperaturemod-part-1"><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><span class="toc-title">Task 7: Thermal properties + heat-diffusion factors (SoilTemperatureMod part 1)</span><span class="count">0/12</span></a>
+<li class="todo"><a class="toc-link" href="#task-11-surface-fluxes--ground-heat-flux--energy-check"><span class="icon todo" role="img" aria-label="To do" title="To do"></span><span class="toc-title">Task 11: Surface fluxes + ground heat flux + energy check</span><span class="count">0/8</span></a>
 </li>
-<li class="todo"><a class="toc-link" href="#task-8-banded-matrix-rhs-assembly-jtop-soiltemperaturemod-part-2"><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><span class="toc-title">Task 8: Banded matrix, RHS, assembly, jtop (SoilTemperatureMod part 2)</span><span class="count">0/9</span></a>
+<li class="todo"><a class="toc-link" href="#task-12-radiation-constant-transmissivity"><span class="icon todo" role="img" aria-label="To do" title="To do"></span><span class="toc-title">Task 12: Radiation (constant transmissivity)</span><span class="count">0/7</span></a>
 </li>
-<li class="todo"><a class="toc-link" href="#task-9-phase-change-soiltemperaturemod-part-3"><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><span class="toc-title">Task 9: Phase change (SoilTemperatureMod part 3)</span><span class="count">0/7</span></a>
+<li class="todo"><a class="toc-link" href="#task-13-nvp-water-balance--soil-side-plumbing"><span class="icon todo" role="img" aria-label="To do" title="To do"></span><span class="toc-title">Task 13: NVP water balance + soil-side plumbing</span><span class="count">0/8</span></a>
 </li>
-<li class="todo"><a class="toc-link" href="#task-10-ground-temperature-blends--surface-humidity"><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><span class="toc-title">Task 10: Ground temperature blends + surface humidity</span><span class="count">0/6</span></a>
+<li class="todo"><a class="toc-link" href="#task-14-conservation-accounting"><span class="icon todo" role="img" aria-label="To do" title="To do"></span><span class="toc-title">Task 14: Conservation accounting</span><span class="count">0/7</span></a>
 </li>
-<li class="todo"><a class="toc-link" href="#task-11-surface-fluxes--ground-heat-flux--energy-check"><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><span class="toc-title">Task 11: Surface fluxes + ground heat flux + energy check</span><span class="count">0/8</span></a>
+<li class="todo"><a class="toc-link" href="#task-15-history-snow-field-fill--sno_-slices"><span class="icon todo" role="img" aria-label="To do" title="To do"></span><span class="toc-title">Task 15: History snow-field fill + SNO_* slices</span><span class="count">0/4</span></a>
 </li>
-<li class="todo"><a class="toc-link" href="#task-12-radiation-constant-transmissivity"><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><span class="toc-title">Task 12: Radiation (constant transmissivity)</span><span class="count">0/7</span></a>
+<li class="in-progress"><a class="toc-link" href="#task-16-unit-test-coverage-audit"><span class="icon in-progress" role="img" aria-label="In progress" title="In progress"></span><span class="toc-title">Task 16: Unit-test coverage audit</span><span class="count">1/5</span></a>
 </li>
-<li class="todo"><a class="toc-link" href="#task-13-nvp-water-balance--soil-side-plumbing"><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><span class="toc-title">Task 13: NVP water balance + soil-side plumbing</span><span class="count">0/8</span></a>
+<li class="todo"><a class="toc-link" href="#task-17-remove-the-nvp-debug-traces"><span class="icon todo" role="img" aria-label="To do" title="To do"></span><span class="toc-title">Task 17: Remove the NVP debug traces</span><span class="count">0/6</span></a>
 </li>
-<li class="todo"><a class="toc-link" href="#task-14-conservation-accounting"><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><span class="toc-title">Task 14: Conservation accounting</span><span class="count">0/7</span></a>
+<li class="todo"><a class="toc-link" href="#task-18-verification--merge-rehearsal-spec-10"><span class="icon todo" role="img" aria-label="To do" title="To do"></span><span class="toc-title">Task 18: Verification &amp; merge rehearsal (spec §10)</span><span class="count">0/8</span></a>
 </li>
-<li class="todo"><a class="toc-link" href="#task-15-history-snow-field-fill--sno_-slices"><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><span class="toc-title">Task 15: History snow-field fill + SNO_* slices</span><span class="count">0/4</span></a>
-</li>
-<li class="in-progress"><a class="toc-link" href="#task-16-unit-test-coverage-audit"><span class="pill in-progress"><span class="icon" aria-hidden="true"></span>In progress</span><span class="toc-title">Task 16: Unit-test coverage audit</span><span class="count">1/5</span></a>
-</li>
-<li class="todo"><a class="toc-link" href="#task-17-remove-the-nvp-debug-traces"><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><span class="toc-title">Task 17: Remove the NVP debug traces</span><span class="count">0/6</span></a>
-</li>
-<li class="todo"><a class="toc-link" href="#task-18-verification--merge-rehearsal-spec-10"><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><span class="toc-title">Task 18: Verification &amp; merge rehearsal (spec §10)</span><span class="count">0/8</span></a>
-</li>
-<li class="todo"><a class="toc-link" href="#task-19-review-deferred-and-future-work-before-the-planning-files-are-removed"><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><span class="toc-title">Task 19: Review deferred and future work before the planning files are removed</span><span class="count">0/4</span></a>
+<li class="todo"><a class="toc-link" href="#task-19-review-deferred-and-future-work-before-the-planning-files-are-removed"><span class="icon todo" role="img" aria-label="To do" title="To do"></span><span class="toc-title">Task 19: Review deferred and future work before the planning files are removed</span><span class="count">0/4</span></a>
 </li>
 <li class="toc-plain"><a class="toc-link" href="#spec-10-coverage"><span class="toc-title">Spec §10 coverage</span></a></li>
 <li class="toc-plain"><a class="toc-link" href="#self-review-performed-per-writing-plans-skill"><span class="toc-title">Self-Review (performed per writing-plans skill)</span></a></li>
@@ -648,8 +648,8 @@ end function nvp_is_present
 </ul>
 </div>
 </details>
-<details class="sec" id="task-5-snow-layer-lifecycle-reindex-snowhydrologymod-part-1" data-status="done">
-<summary><span class="chev" aria-hidden="true"></span><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><h3 class="sec-title">Task 5: Snow layer lifecycle reindex (SnowHydrologyMod part 1)</h3><span class="count">35/35</span><span class="meter mini" role="img" aria-label="35 of 35 steps ticked" title="35 of 35 steps ticked (100%)"><span class="fill" style="width:100.00%"></span></span></summary>
+<details class="sec" id="task-5-snow-layer-lifecycle-reindex-snowhydrologymod-part-1" data-status="in-progress" open>
+<summary><span class="chev" aria-hidden="true"></span><span class="pill in-progress"><span class="icon" aria-hidden="true"></span>In progress</span><h3 class="sec-title">Task 5: Snow layer lifecycle reindex (SnowHydrologyMod part 1)</h3><span class="count">48/57</span><span class="meter mini" role="img" aria-label="48 of 57 steps ticked" title="48 of 57 steps ticked (84%)"><span class="fill" style="width:84.21%"></span></span></summary>
 <div class="sec-body">
 <p class="source">plan/task-05.md</p>
 <p>Split into 5a-5c at Step 0 (originally 5a-5d; that 5d was merged into 5c once 5b's review showed every routine it covered writes a snow slot and so cannot stay stock past the last stopgap). A <strong>new</strong> 5d was added afterwards, at the user's request, for pFUnit coverage of the 5c reindex — it is test code, not a fifth slice of the reindex: the original single task was ~1,392 lines across eight
@@ -885,8 +885,6 @@ existing <code>src/biogeophys/test/TotalWaterAndHeat_test/test_total_water_and_h
 </ul>
 </div>
 </details>
-</div>
-</details>
 <details class="sec" id="task-5e-bedrock-indexing-fix-from-adrianna-moss-grass-pft" data-status="done">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><h3 class="sec-title">Task 5e: Bedrock indexing fix from <code>adrianna-moss-grass-pft</code></h3><span class="count">2/2</span><span class="meter mini" role="img" aria-label="2 of 2 steps ticked" title="2 of 2 steps ticked (100%)"><span class="fill" style="width:100.00%"></span></span></summary>
 <div class="sec-body">
@@ -1033,6 +1031,8 @@ git config -f .gitmodules submodule.ccs_config.fxtag
 <li><strong>Expected fails.</strong> None.</li>
 <li><strong>Baselines.</strong> No new baseline: no system test added or changed.</li>
 </ul>
+</div>
+</details>
 </div>
 </details>
 <details class="sec" id="task-6-percolation-drain-capping-aerosols-snowhydrologymod-part-2--aerosolmod" data-status="todo">

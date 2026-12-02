@@ -9,7 +9,7 @@ conda_env_render_plan.yml:
 Each plan/*.md file becomes one collapsible section. A task's status (done,
 in progress, or to do) is worked out from its ticked checkboxes; a task file
 with no checkboxes of its own takes its status from the task files nested
-under it (a "####" task file nests under the "###" task file before it).
+under it (task-NNx.md nests under task-NN.md, when that file exists).
 Mentions of "Task N" in body text link to that task's section. The output is
 deterministic: no timestamps, and a fixed section order.
 """
@@ -36,7 +36,7 @@ IMPORTED_DISTRIBUTIONS = ["markdown-it-py", "mdit-py-plugins"]
 
 # Task files sort by name, so the task number is zero-padded and a sub-task
 # letter follows it: task-05.md < task-05a.md < task-06.md.
-TASK_FILE_RE = re.compile(r"task-\d{2}[a-z]?")
+TASK_FILE_RE = re.compile(r"task-(\d{2})([a-z]?)")
 
 # Repo-relative link targets in the plan point at files in this repo.
 REPO_BLOB_URL = "https://github.com/samsrabin/norway-nvp-ctsm/blob/main/"
@@ -325,13 +325,14 @@ def collect_sections(md):
     for section in front + tasks + back:
         load_section(md, section, PLAN_DIR / f"{section.name}.md")
 
-    # Nest each task under the nearest earlier task with a shallower heading.
-    top_tasks, stack = [], []
+    # Nest each sub-task (task-NNx) under its task (task-NN) when that file
+    # exists, whatever the two files' heading levels.
+    by_name = {task.name: task for task in tasks}
+    top_tasks = []
     for task in tasks:
-        while stack and stack[-1].level >= task.level:
-            stack.pop()
-        (stack[-1].children if stack else top_tasks).append(task)
-        stack.append(task)
+        number, letter = TASK_FILE_RE.fullmatch(task.name).groups()
+        parent = by_name.get(f"task-{number}") if letter else None
+        (parent.children if parent else top_tasks).append(task)
 
     # De-duplicate as GitHub's slugger does: bump the base slug's counter until
     # the suffixed id is unused, then reserve that id too.
@@ -390,6 +391,12 @@ def render_section(md, section):
     )
 
 
+def status_icon(status):
+    """The status shape alone, with the status as its accessible name and tooltip."""
+    label = STATUS_LABEL[status]
+    return f'<span class="icon {status}" role="img" aria-label="{label}" title="{label}"></span>'
+
+
 def render_toc_entry(section):
     href = f"#{esc(section.slug)}"
     title = f'<span class="toc-title">{section.title_html}</span>'
@@ -401,7 +408,7 @@ def render_toc_entry(section):
     if section.children:
         nested = "<ul>\n" + "".join(render_toc_entry(c) for c in section.children) + "</ul>\n"
     return (
-        f'<li class="{status}"><a class="toc-link" href="{href}">{pill(status)}{title}'
+        f'<li class="{status}"><a class="toc-link" href="{href}">{status_icon(status)}{title}'
         f'<span class="count">{ticked}/{total}</span></a>\n{nested}</li>\n'
     )
 
@@ -490,10 +497,10 @@ button {
   font-size: 12px; line-height: 1; padding: 3px 8px; border-radius: 999px;
   border: 1px solid var(--hairline); color: var(--ink); background: var(--surface); white-space: nowrap;
 }
-.pill .icon { width: 9px; height: 9px; border-radius: 50%; }
-.pill.done .icon { background: var(--done); }
-.pill.in-progress .icon { border: 2px solid var(--in-progress); background: linear-gradient(90deg, var(--in-progress) 50%, transparent 50%); }
-.pill.todo .icon { border: 2px solid var(--todo); }
+.icon { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.pill.done .icon, .icon.done { background: var(--done); }
+.pill.in-progress .icon, .icon.in-progress { border: 2px solid var(--in-progress); background: linear-gradient(90deg, var(--in-progress) 50%, transparent 50%); }
+.pill.todo .icon, .icon.todo { border: 2px solid var(--todo); }
 
 nav.toc ul { list-style: none; margin: 0; padding: 0; }
 nav.toc ul ul { padding-left: 16px; }
@@ -504,7 +511,7 @@ a.toc-link {
 }
 .toc-plain a.toc-link { grid-template-columns: minmax(0, 1fr); }
 a.toc-link:hover { background: var(--code-bg); }
-a.toc-link .pill { min-width: 8em; align-self: center; }
+a.toc-link > .icon { align-self: start; margin-top: 6px; }
 nav.toc li.done > a.toc-link .toc-title { color: var(--ink-2); }
 
 details.sec { background: var(--surface); border: 1px solid var(--hairline); border-radius: 8px; margin: 10px 0; }
