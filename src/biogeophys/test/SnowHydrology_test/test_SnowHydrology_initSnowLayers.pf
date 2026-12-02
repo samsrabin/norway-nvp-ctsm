@@ -408,19 +408,19 @@ contains
     ! no snow layers and zero the geometry of every snow slot and the soil surface datum,
     ! whatever those held before.
     !
-    ! The snow depth is half of dzmin(1); see empty_pack_depth. Every slot the branch
-    ! writes starts out holding a distinct non-zero marker. InitSnowLayers prefills the
-    ! snow slots with spval before the branch runs, so a snow slot the zeroing skipped
-    ! reads back as spval rather than as its marker; the marker that matters is the one
-    ! at zi(c,0), which the prefill does not reach. zi(c,0) therefore starts out
-    ! deliberately unphysical rather than at the soil surface datum of zero: the branch
-    ! sets it to zero with a line of its own, and only a non-zero starting value lets
-    ! that line be seen. The branch cycles before the node and interface recursion, so
-    ! nothing reads the markers back.
+    ! The snow depth is half of dzmin(1); see empty_pack_depth. InitSnowLayers prefills
+    ! the snow slots with spval before any branch runs, so a snow slot the zeroing skipped
+    ! reads back as spval, and nothing the test laid down in a snow slot would survive to
+    ! the branch; the test lays down nothing there. zi(c,0) is the one slot the branch
+    ! writes that the prefill does not reach, so it alone is given a starting value,
+    ! deliberately unphysical rather than the soil surface datum of zero: the branch sets
+    ! it to zero with a line of its own, and only a non-zero starting value lets that line
+    ! be seen. The branch cycles before the node and interface recursion, so nothing
+    ! reads that value back.
     !
     ! Complementary to test_initSnowLayers_emptyPack_nvp: the same snow depth, nlevsno
-    ! and markers, differing only in whether the moss slot is claimed. Here the zeroed
-    ! slots run all the way down to index 0, as they did in the pre-NVP code.
+    ! and starting zi(c,0), differing only in whether the moss slot is claimed. Here the
+    ! zeroed slots run all the way down to index 0, as they did in the pre-NVP code.
 
     class(TestSnowHydrology), intent(inout) :: this
     real(r8), allocatable :: snow_depth(:)  ! [begc:endc]
@@ -432,31 +432,22 @@ contains
     integer, parameter :: jbot = 0
     integer, parameter :: first_slot = -my_nlevsno + 1
     integer, parameter :: first_interface = -my_nlevsno
-    ! Marker scales, one per array so that a value landing in the wrong array is visible
-    ! too. The multiplier runs 2, 3, 4, ... from the top slot down, so dz(c,-4:0) start
-    ! as 2..6, z(c,-4:0) as 20..60 and zi(c,-5:0) as 200..700.
-    real(r8), parameter :: dz_marker_scale = 1._r8
-    real(r8), parameter :: z_marker_scale = 10._r8
-    real(r8), parameter :: zi_marker_scale = 100._r8
-    integer :: c, j
+    ! What zi(c,0) holds going into the call: anything but zero, so that the branch's own
+    ! zi(c,0) = 0 assignment shows.
+    real(r8), parameter :: zi_soil_marker = 7._r8
+    integer :: c
 
     ! Setup
     nlevsno = my_nlevsno
     call SnowHydrologySetControlForTesting()
     call setup_single_veg_patch(pft_type = 1)
-    ! empty_pack_depth makes a throwaway InitSnowLayers call, which zeroes the snow slots;
-    ! the markers below are laid down after it so that they survive to the real call.
+    ! empty_pack_depth makes a throwaway InitSnowLayers call, which sets zi(c,0) to zero;
+    ! the marker below is laid down after it so that it survives to the real call.
     total_snow_depth = empty_pack_depth()
     allocate(snow_depth(bounds%begc:bounds%endc))
     snow_depth(:) = total_snow_depth
     c = bounds%begc
-    do j = first_slot, 0
-       col%dz(c,j) = dz_marker_scale * real(j - first_slot + 2, r8)
-       col%z(c,j) = z_marker_scale * real(j - first_slot + 2, r8)
-    end do
-    do j = first_interface, 0
-       col%zi(c,j) = zi_marker_scale * real(j - first_interface + 2, r8)
-    end do
+    col%zi(c,0) = zi_soil_marker
 
     ! Exercise
     call InitSnowLayers(bounds, snow_depth)
@@ -482,13 +473,14 @@ contains
     ! The snow depth is half of dzmin(1); see empty_pack_depth. With the index-0 slot
     ! claimed, the snow slots are -4:-1 and their interfaces -5:-2, and the zeroing must
     ! stop there: dz(c,0), z(c,0) and zi(c,-1) hold the moss and come back as they went
-    ! in. Every slot starts out holding a distinct non-zero marker, or the moss geometry
-    ! where the moss sits. InitSnowLayers prefills the snow slots with spval before the
-    ! branch runs, so a snow slot the zeroing skipped reads back as spval rather than as
-    ! its marker; the marker that matters is the one at zi(c,0), which the prefill does
-    ! not reach. zi(c,0) starts out deliberately unphysical rather than at the soil
-    ! surface datum of zero, because the branch sets it to zero with a line of its own
-    ! and only a non-zero starting value lets that line be seen; it is
+    ! in. InitSnowLayers prefills the snow slots with spval before any branch runs, so a
+    ! snow slot the zeroing skipped reads back as spval, and nothing the test laid down in
+    ! a snow slot would survive to the branch; the test lays down nothing there beyond the
+    ! moss geometry, which the prefill stops short of. zi(c,0) is the one other slot the
+    ! branch writes that the prefill does not reach. It starts out deliberately
+    ! unphysical rather than at the soil surface datum of zero, because the branch sets
+    ! it to zero with a line of its own and only a non-zero starting value lets that line
+    ! be seen; it is
     ! inconsistent with the moss top at zi(c,-1) as a result, which is harmless because
     ! the branch cycles before the node and interface recursion and nothing reads either
     ! back. The moss geometry here is the physical one, node at the layer midpoint: the
@@ -496,7 +488,7 @@ contains
     ! of.
     !
     ! Complementary to test_initSnowLayers_emptyPack_stock: the same snow depth, nlevsno
-    ! and markers, differing only in whether the moss slot is claimed.
+    ! and starting zi(c,0), differing only in whether the moss slot is claimed.
 
     class(TestSnowHydrology), intent(inout) :: this
     real(r8), allocatable :: snow_depth(:)  ! [begc:endc]
@@ -515,35 +507,25 @@ contains
     integer, parameter :: first_slot = -my_nlevsno + 1
     integer, parameter :: first_interface = -my_nlevsno
     integer, parameter :: j_moss = 0
-    ! Marker scales, one per array so that a value landing in the wrong array is visible
-    ! too. The multiplier runs 2, 3, 4, ... from the top slot down, so dz(c,-4:-1) start
-    ! as 2..5, z(c,-4:-1) as 20..50 and zi(c,-5:-2) as 200..500, with zi(c,0) at 700.
-    ! The markers at dz(c,0), z(c,0) and zi(c,-1) are overwritten by the moss geometry.
-    real(r8), parameter :: dz_marker_scale = 1._r8
-    real(r8), parameter :: z_marker_scale = 10._r8
-    real(r8), parameter :: zi_marker_scale = 100._r8
+    ! What zi(c,0) holds going into the call: anything but zero, so that the branch's own
+    ! zi(c,0) = 0 assignment shows.
+    real(r8), parameter :: zi_soil_marker = 7._r8
     ! The moss geometry as this test's setup left it; see the overfillPack_unevenSplit_nvp
     ! test for why it is read back out of the arrays rather than restated.
     real(r8) :: dz_moss_before, z_moss_before, zi_moss_top_before
-    integer :: c, j
+    integer :: c
 
     ! Setup
     nlevsno = my_nlevsno
     call SnowHydrologySetControlForTesting()
     call setup_single_veg_patch(pft_type = 1)
-    ! empty_pack_depth makes a throwaway InitSnowLayers call, which zeroes the snow slots;
-    ! the markers below are laid down after it so that they survive to the real call.
+    ! empty_pack_depth makes a throwaway InitSnowLayers call, which sets zi(c,0) to zero;
+    ! the marker below is laid down after it so that it survives to the real call.
     total_snow_depth = empty_pack_depth()
     allocate(snow_depth(bounds%begc:bounds%endc))
     snow_depth(:) = total_snow_depth
     c = bounds%begc
-    do j = first_slot, 0
-       col%dz(c,j) = dz_marker_scale * real(j - first_slot + 2, r8)
-       col%z(c,j) = z_marker_scale * real(j - first_slot + 2, r8)
-    end do
-    do j = first_interface, 0
-       col%zi(c,j) = zi_marker_scale * real(j - first_interface + 2, r8)
-    end do
+    col%zi(c,0) = zi_soil_marker
 
     ! Stand in for NVPLayerInit, which is what claims the slot in a real run
     col%jbot_sno(c) = -1
