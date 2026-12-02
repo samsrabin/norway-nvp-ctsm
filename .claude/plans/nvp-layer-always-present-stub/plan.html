@@ -118,6 +118,8 @@ details.sec[open] > summary .chev { transform: rotate(90deg); }
 .sec-title { font-size: 1.05em; font-weight: 600; margin: 0; flex: 1 1 320px; }
 .sec-body { padding: 0 18px 10px 18px; border-top: 1px solid var(--hairline); }
 .source { margin: 8px 0 0; color: var(--ink-2); font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.source a { color: inherit; }
+.source-links { margin: 10px 0 0; font-size: 0.9em; color: var(--ink-2); }
 
 ul.contains-task-list { padding-left: 1.6em; }
 li.task-list-item { list-style: none; }
@@ -133,6 +135,7 @@ li.task-list-item:not(.checked) { color: var(--ink); }
 <p class="page-title">NVP Stub Implementation Plan (executes <code>spec.md</code>)</p>
 <p class="tally"><strong>12</strong> done · <strong>1</strong> in progress · <strong>15</strong> to do</p>
 <div class="overall"><span class="meter big" role="img" aria-label="77 of 185 steps ticked" title="77 of 185 steps ticked (42%)"><span class="fill" style="width:41.62%"></span></span><span class="count">77 of 185 steps ticked</span></div>
+<p class="source-links"><a href="https://github.com/samsrabin/norway-nvp-ctsm/tree/main/.claude/plans/nvp-layer-always-present-stub/plan">Plan sources</a> · <a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/spec.md">Spec</a></p>
 <div class="buttons"><button type="button" id="expand-all">Expand all</button><button type="button" id="collapse-all">Collapse all</button></div>
 </header>
 <nav class="toc" aria-label="Contents">
@@ -208,7 +211,7 @@ li.task-list-item:not(.checked) { color: var(--ink); }
 <details class="sec" id="nvp-stub-implementation-plan-executes-specmd">
 <summary><span class="chev" aria-hidden="true"></span><h1 class="sec-title">NVP Stub Implementation Plan (executes <code>spec.md</code>)</h1></summary>
 <div class="sec-body">
-<p class="source">plan/overview.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/overview.md">plan/overview.md</a></p>
 <blockquote>
 <p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (<code>- [ ]</code>) syntax for tracking.</p>
 <p><strong>Spec:</strong> <code>.claude/plans/nvp-layer-always-present-stub/spec.md</code> (the &quot;design plan&quot;; §-references below point there). This file is the task decomposition of that spec — the spec governs on any conflict.</p>
@@ -221,7 +224,7 @@ li.task-list-item:not(.checked) { color: var(--ink); }
 <details class="sec" id="global-constraints">
 <summary><span class="chev" aria-hidden="true"></span><h2 class="sec-title">Global Constraints</h2></summary>
 <div class="sec-body">
-<p class="source">plan/global-constraints.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/global-constraints.md">plan/global-constraints.md</a></p>
 <ul>
 <li>Work happens in the <strong>user's dedicated checkout with a pre-made working branch</strong> (path and branch name confirmed with the user at execution start; based on <code>ctsm5.4.028</code>). Do NOT create a new branch or worktree for the implementation.</li>
 <li>Harvest source (read-only): a git worktree of branch <code>ctsm5.4.028_nvp</code> at <strong><code>.worktrees/ctsm5.4.028_nvp</code></strong>, in the top level of the dedicated checkout, detached at <strong><code>103082a17</code></strong> — the commit the spec audited, so every &quot;theirs <code>:NNNN</code>&quot; line reference in this plan holds verbatim. The branch is not local; it lives on remote <code>huitang-earth</code> (<code>git@github.com:huitang-earth/CTSM.git</code>). Created once in <a href="#task-0-checkout-confirmation-verification-harness-merge_notes" class="task-ref">Task 0</a>:</li>
@@ -298,7 +301,7 @@ git worktree add --detach .worktrees/ctsm5.4.028_nvp 103082a17
 <details class="sec" id="execution-process-user-mandated--applies-to-every-task">
 <summary><span class="chev" aria-hidden="true"></span><h2 class="sec-title">Execution Process (user-mandated — applies to every task)</h2></summary>
 <div class="sec-body">
-<p class="source">plan/execution-process.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/execution-process.md">plan/execution-process.md</a></p>
 <ol>
 <li>
 <p>Work happens in the user's dedicated checkout on its working branch (confirmed in <a href="#task-0-checkout-confirmation-verification-harness-merge_notes" class="task-ref">Task 0</a>).</p>
@@ -360,7 +363,7 @@ git worktree add --detach .worktrees/ctsm5.4.028_nvp 103082a17
 <details class="sec" id="task-0-checkout-confirmation-verification-harness-merge_notes" data-status="done">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><h3 class="sec-title">Task 0: Checkout confirmation, verification harness, MERGE_NOTES</h3><span class="count">7/7</span><span class="meter mini" role="img" aria-label="7 of 7 steps ticked" title="7 of 7 steps ticked (100%)"><span class="fill" style="width:100.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-00.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-00.md">plan/task-00.md</a></p>
 <p><strong>Files:</strong></p>
 <ul>
 <li>Create: <code>MERGE_NOTES.md</code> (top level of the dedicated checkout)</li>
@@ -407,7 +410,7 @@ git worktree add --detach .worktrees/ctsm5.4.028_nvp 103082a17
 <details class="sec" id="task-1-use_nvp-namelist--nvpparamsmod" data-status="done">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><h3 class="sec-title">Task 1: <code>use_nvp</code> namelist + <code>NVPParamsMod</code></h3><span class="count">7/7</span><span class="meter mini" role="img" aria-label="7 of 7 steps ticked" title="7 of 7 steps ticked (100%)"><span class="fill" style="width:100.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-01.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-01.md">plan/task-01.md</a></p>
 <p><strong>Files:</strong></p>
 <ul>
 <li>Create: <code>src/biogeophys/NVPParamsMod.F90</code></li>
@@ -496,7 +499,7 @@ end if
 <details class="sec" id="task-2-columntype-members-and-query-functions" data-status="done">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><h3 class="sec-title">Task 2: ColumnType members and query functions</h3><span class="count">5/5</span><span class="meter mini" role="img" aria-label="5 of 5 steps ticked" title="5 of 5 steps ticked (100%)"><span class="fill" style="width:100.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-02.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-02.md">plan/task-02.md</a></p>
 <p><strong>Files:</strong></p>
 <ul>
 <li>Modify: <code>src/main/ColumnType.F90</code> (members ~line 60-80 to match their layout; alloc/dealloc in <code>Init</code>/<code>Clean</code> ~line 137/…)</li>
@@ -558,7 +561,7 @@ end function nvp_is_present
 <details class="sec" id="task-3-nvplayerdynamicsmod--static-init-restart-cold-start" data-status="done">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><h3 class="sec-title">Task 3: <code>NVPLayerDynamicsMod</code> — static init, restart, cold start</h3><span class="count">6/6</span><span class="meter mini" role="img" aria-label="6 of 6 steps ticked" title="6 of 6 steps ticked (100%)"><span class="fill" style="width:100.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-03.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-03.md">plan/task-03.md</a></p>
 <p><strong>Files:</strong></p>
 <ul>
 <li>Create: <code>src/biogeophys/NVPLayerDynamicsMod.F90</code></li>
@@ -612,7 +615,7 @@ end function nvp_is_present
 <details class="sec" id="task-4-nvp-statefluxdiagnostic-variables--history-fields" data-status="done">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><h3 class="sec-title">Task 4: NVP state/flux/diagnostic variables + history fields</h3><span class="count">4/4</span><span class="meter mini" role="img" aria-label="4 of 4 steps ticked" title="4 of 4 steps ticked (100%)"><span class="fill" style="width:100.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-04.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-04.md">plan/task-04.md</a></p>
 <p><strong>Files:</strong></p>
 <ul>
 <li>Modify: <code>src/biogeophys/TemperatureType.F90</code> (<code>t_nvp_col</code> + restart <code>T_NVP</code> + history <code>T_NVP</code>), <code>src/biogeophys/WaterStateType.F90</code> (<code>h2onvp_col</code> + restart/history <code>H2ONVP</code>), <code>src/biogeophys/WaterDiagnosticBulkType.F90</code> (<code>fwet_nvp_col</code> + restart/history <code>FWET_NVP</code>; <code>vwc_nvp_col</code> + history <code>VWC_NVP</code>), <code>src/biogeophys/WaterDiagnosticType.F90</code> (<code>qg_nvp_col</code> — generic, alongside <code>qg_col</code>), <code>src/biogeophys/WaterFluxBulkType.F90</code> (<code>qflx_ev_nvp_patch/_col/_eff_col</code>, <code>qflx_nvp_infl_col</code>, <code>qflx_nvp_drain_col</code> + their history fields, all <code>inactive</code>), <strong><code>src/biogeophys/WaterFluxType.F90</code> (<code>qflx_nvp_to_snow_col</code> — the GENERIC type, not bulk)</strong>, <code>src/biogeophys/EnergyFluxType.F90</code> (<code>eflx_sh_nvp_patch</code> + history <code>EFLX_SH_NVP</code>), <code>src/biogeophys/SolarAbsorbedType.F90</code> (<code>sabg_nvp_patch</code>)</li>
@@ -656,7 +659,7 @@ end function nvp_is_present
 <details class="sec" id="task-5-snow-layer-lifecycle-reindex-snowhydrologymod-part-1" data-status="in-progress" open>
 <summary><span class="chev" aria-hidden="true"></span><span class="pill in-progress"><span class="icon" aria-hidden="true"></span>In progress</span><h3 class="sec-title">Task 5: Snow layer lifecycle reindex (SnowHydrologyMod part 1)</h3><span class="count">48/57</span><span class="meter mini" role="img" aria-label="48 of 57 steps ticked" title="48 of 57 steps ticked (84%)"><span class="fill" style="width:84.21%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-05.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-05.md">plan/task-05.md</a></p>
 <p>Split into 5a-5c at Step 0 (originally 5a-5d; that 5d was merged into 5c once 5b's review showed every routine it covered writes a snow slot and so cannot stay stock past the last stopgap). A <strong>new</strong> 5d was added afterwards, at the user's request, for pFUnit coverage of the 5c reindex — it is test code, not a fifth slice of the reindex: the original single task was ~1,392 lines across eight
 routines, and unlike every task before it, it <strong>rewrites live arithmetic</strong> rather than
 adding guarded code. <code>CombineSnowLayers</code> (424 lines) and <code>DivideSnowLayers</code> (385) are
@@ -675,7 +678,7 @@ own, and gets its own two-stage review.</p>
 <details class="sec" id="task-5a-snow-pack-creation-and-cold-start-placement" data-status="done">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><h4 class="sec-title">Task 5a: Snow pack creation and cold-start placement</h4><span class="count">6/6</span><span class="meter mini" role="img" aria-label="6 of 6 steps ticked" title="6 of 6 steps ticked (100%)"><span class="fill" style="width:100.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-05a.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-05a.md">plan/task-05a.md</a></p>
 <p><strong>Files:</strong> <code>src/biogeophys/SnowHydrologyMod.F90</code> — <code>InitSnowLayers</code>, <code>Bulk_InitializeSnowPack</code>, <code>UpdateState_InitializeSnowPack</code></p>
 <ul class="contains-task-list">
 <li class="task-list-item checked">
@@ -716,7 +719,7 @@ own, and gets its own two-stage review.</p>
 <details class="sec" id="task-5b-combinesnowlayers" data-status="done">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><h4 class="sec-title">Task 5b: <code>CombineSnowLayers</code></h4><span class="count">9/9</span><span class="meter mini" role="img" aria-label="9 of 9 steps ticked" title="9 of 9 steps ticked (100%)"><span class="fill" style="width:100.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-05b.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-05b.md">plan/task-05b.md</a></p>
 <p><strong>Files:</strong> <code>src/biogeophys/SnowHydrologyMod.F90</code> — <code>CombineSnowLayers</code> (stock :2083-2507; theirs :2171-2634, [harvest+fix])</p>
 <ul class="contains-task-list">
 <li class="task-list-item checked">
@@ -760,7 +763,7 @@ own, and gets its own two-stage review.</p>
 <details class="sec" id="task-5c-dividesnowlayers-and-the-rest-of-the-snow-lifecycle" data-status="done">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><h4 class="sec-title">Task 5c: <code>DivideSnowLayers</code> and the rest of the snow lifecycle</h4><span class="count">10/10</span><span class="meter mini" role="img" aria-label="10 of 10 steps ticked" title="10 of 10 steps ticked (100%)"><span class="fill" style="width:100.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-05c.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-05c.md">plan/task-05c.md</a></p>
 <p>Absorbs what was originally Task 5d, the sweep-routine group (the <a href="#task-5d-pfunit-coverage-for-the-task-5c-reindex" class="task-ref">Task 5d</a> that now follows is a later, unrelated addition: pFUnit coverage). <strong>Every routine in this sub-task's scope writes a snow slot and so must be reindexed together</strong>: <code>ZeroEmptySnowLayers</code> zeroes <code>dz(c,0)</code>/<code>z(c,0)</code>/<code>zi(c,-1)</code> whenever <code>snl(c) == 0</code>, <code>SnowCompaction</code> writes <code>dz(c,j)</code> at <code>SnowHydrologyMod:2076</code>, and <code>PostPercolation_AdjustLayerThicknesses</code> at <code>:1760</code> — all looping <code>-nlevsno+1, 0</code>. Left stock, they would not merely mis-account the moss layer, they would change its thickness or erase it.</p>
 <p><strong>Files:</strong> <code>src/biogeophys/SnowHydrologyMod.F90</code> — <code>DivideSnowLayers</code>, <code>ZeroEmptySnowLayers</code>, <code>SnowCompaction</code>, <code>PostPercolation_AdjustLayerThicknesses</code>, the <code>swe_old</code> fill; <code>src/biogeophys/WaterStateType.F90</code> — <code>CalculateTotalH2osno</code>, <code>CheckSnowConsistency</code>; <code>src/biogeophys/TotalWaterAndHeatMod.F90</code> — two loop lower bounds; <code>src/biogeochem/ch4Mod.F90</code> — comment only.</p>
 <ul class="contains-task-list">
@@ -813,7 +816,7 @@ The lake counterparts (<code>:485</code>, <code>:1015</code>) stay stock — NVP
 <details class="sec" id="task-5d-pfunit-coverage-for-the-task-5c-reindex" data-status="done">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><h4 class="sec-title">Task 5d: pFUnit coverage for the Task 5c reindex</h4><span class="count">10/10</span><span class="meter mini" role="img" aria-label="10 of 10 steps ticked" title="10 of 10 steps ticked (100%)"><span class="fill" style="width:100.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-05d.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-05d.md">plan/task-05d.md</a></p>
 <p>Tests only, plus <strong>one</strong> line of model code the user has explicitly approved (see Step 1) — so
 this sub-task cannot change answers and does not need a suite run. It exists because
 <code>DivideSnowLayers</code> is the second-largest rewrite in the plan and had <strong>zero</strong> coverage, and
@@ -893,7 +896,7 @@ existing <code>src/biogeophys/test/TotalWaterAndHeat_test/test_total_water_and_h
 <details class="sec" id="task-5e-bedrock-indexing-fix-from-adrianna-moss-grass-pft" data-status="done">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><h3 class="sec-title">Task 5e: Bedrock indexing fix from <code>adrianna-moss-grass-pft</code></h3><span class="count">2/2</span><span class="meter mini" role="img" aria-label="2 of 2 steps ticked" title="2 of 2 steps ticked (100%)"><span class="fill" style="width:100.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-05e.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-05e.md">plan/task-05e.md</a></p>
 <p><strong>In brief.</strong> <a href="#task-5e-bedrock-indexing-fix-from-adrianna-moss-grass-pft" class="task-ref">Task 5e</a> is a catch-up commit, not development work. It cherry-picks one already-tested fix from the <code>adrianna-moss-grass-pft</code> branch — <code>44a424d03</code>, &quot;Fix bedrock error (indexing FATES bc &quot;nlevdecomp&quot; variables)&quot;, resolving ESCOMP/CTSM#4159 — because <code>use_bedrock = .true.</code> is required at the ALP2 site and the FATES interface mis-indexes its <code>nlevdecomp</code> boundary-condition variables without it. Nothing on this branch depends on the fix until the ALP2 tests arrive at <a href="#task-7-thermal-properties--heat-diffusion-factors-soiltemperaturemod-part-1" class="task-ref">Task 7</a>, which is why it lands here.</p>
 <p><strong>This task is an explicit exception to the Execution Process.</strong> No Step 0, no implementer subagent, no two-stage review. The change is already reviewed and tested on the branch it comes from, and re-reviewing a cherry-pick invites gratuitous divergence from it. The standing build check and unit-test run still apply.</p>
 <p><strong>Files:</strong> <code>src/utils/clmfates_interfaceMod.F90</code> (40 insertions, 34 deletions).</p>
@@ -915,7 +918,7 @@ existing <code>src/biogeophys/test/TotalWaterAndHeat_test/test_total_water_and_h
 <details class="sec" id="task-5f-ccs_config-and-cdeps-pointers-for-the-alp2-grid" data-status="done">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><h3 class="sec-title">Task 5f: <code>ccs_config</code> and <code>cdeps</code> pointers for the ALP2 grid</h3><span class="count">3/3</span><span class="meter mini" role="img" aria-label="3 of 3 steps ticked" title="3 of 3 steps ticked (100%)"><span class="fill" style="width:100.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-05f.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-05f.md">plan/task-05f.md</a></p>
 <p><strong>In brief.</strong> <a href="#task-5f-ccs_config-and-cdeps-pointers-for-the-alp2-grid" class="task-ref">Task 5f</a> moves two submodule pointers to match <code>ctsm5.4.028_nvp</code>: <code>ccs_config</code> to <code>b6387972b</code>, which is what defines the <code>1x1_ALP2</code> grid, and <code>cdeps</code> to <code>42f9a6b06</code>. No Fortran, no testmods, no testlist entries — those land at <a href="#task-7-thermal-properties--heat-diffusion-factors-soiltemperaturemod-part-1" class="task-ref">Task 7</a>, which is where the cold-start fix makes NVP actually runnable at that site.</p>
 <p><strong>Both pointers match the merge target, deliberately.</strong> <code>ctsm5.4.028_nvp</code> pins exactly these two commits in both <code>.gitmodules</code> and its gitlinks (verified 2026-08-27), and matching them is what keeps the eventual merge clean. That is the governing reason, and it outranks the CTSM-side objections below — which are recorded so that a later failure is diagnosable rather than mysterious:</p>
 <ul>
@@ -946,7 +949,7 @@ git config -f .gitmodules submodule.ccs_config.fxtag
 <details class="sec" id="task-5g-pfunit-coverage-for-the-task-5a-reindex" data-status="done">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill done"><span class="icon" aria-hidden="true"></span>Done</span><h3 class="sec-title">Task 5g: pFUnit coverage for the Task 5a reindex</h3><span class="count">8/8</span><span class="meter mini" role="img" aria-label="8 of 8 steps ticked" title="8 of 8 steps ticked (100%)"><span class="fill" style="width:100.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-05g.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-05g.md">plan/task-05g.md</a></p>
 <p><strong>In brief.</strong> <a href="#task-5g-pfunit-coverage-for-the-task-5a-reindex" class="task-ref">Task 5g</a> closes coverage holes that an audit of <code>InitSnowLayers</code> turned up on 2026-08-27. <a href="#task-5a-snow-pack-creation-and-cold-start-placement" class="task-ref">Task 5a</a> substituted <code>jbot</code> at seven sites in that routine; three of them are reached by no test, and one carries a comment that misstates why its line exists. Tests plus one comment — no executable model code, so this task cannot move answers and needs no suite run. Same shape as <a href="#task-5d-pfunit-coverage-for-the-task-5c-reindex" class="task-ref">Task 5d</a>, against a different routine.</p>
 <p><strong>This task runs the test-first process in reverse, deliberately.</strong> The code under test landed in <a href="#task-5a-snow-pack-creation-and-cold-start-placement" class="task-ref">Task 5a</a> and is believed correct, so there is no red-first track here at all: every test is green-throughout by construction and the writer is expected to see green. That drops the writer-before-implementer sequencing of Execution Process step 3a — there is no implementer — and with it the &quot;committed red is the evidence&quot; half of the Global Constraints bullet. What replaces it:</p>
 <ul>
@@ -1002,7 +1005,7 @@ git config -f .gitmodules submodule.ccs_config.fxtag
 <details class="sec" id="task-5h-lay-down-the-moss-slot-through-nvplayerinit-in-the-snow-geometry-tests" data-status="todo">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><h3 class="sec-title">Task 5h: Lay down the moss slot through <code>NVPLayerInit</code> in the snow-geometry tests</h3><span class="count">0/9</span><span class="meter mini" role="img" aria-label="0 of 9 steps ticked" title="0 of 9 steps ticked (0%)"><span class="fill" style="width:0.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-05h.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-05h.md">plan/task-05h.md</a></p>
 <p><strong>In brief.</strong> The eight NVP tests in <code>test_SnowHydrology_initSnowLayers.pf</code> (four) and <code>test_SnowHydrology_divideSnowLayers.pf</code> (four) claim the moss slot by hand, copying the <code>jbot_sno</code>, <code>dz(c,0)</code>, <code>z(c,0)</code> and <code>zi(c,-1)</code> assignments <code>NVPLayerInit</code> makes. They then assert that the routine under test leaves that geometry as it went in, so if <code>NVPLayerInit</code>'s convention changed they would keep passing against a layout the model no longer produces. This task has them call <code>NVPLayerInit</code> and then apply only their deliberate departures from it, such as the off-midpoint moss node. Test-side only — no model code changes — so it cannot move answers and needs no suite run. Same shape as <a href="#task-5g-pfunit-coverage-for-the-task-5a-reindex" class="task-ref">Task 5g</a>: every test is green throughout, and both the writer and the reviewer mutate.</p>
 <ol>
 <li><strong><code>NVPLayerInit</code> reads global state.</strong> It returns at once unless <code>use_nvp</code> (<code>clm_varctl</code>) is on, and takes the thickness and cover from <code>dz_nvp</code> and <code>frac_nvp</code> (<code>NVPParamsMod</code>). Each test that sets them must have <code>tearDown</code> reset them, or they leak into later tests in the same executable — including the stock tests, which must run with <code>use_nvp</code> off.</li>
@@ -1043,7 +1046,7 @@ git config -f .gitmodules submodule.ccs_config.fxtag
 <details class="sec" id="task-6-percolation-drain-capping-aerosols-snowhydrologymod-part-2--aerosolmod" data-status="todo">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><h3 class="sec-title">Task 6: Percolation, drain, capping, aerosols (SnowHydrologyMod part 2 + AerosolMod)</h3><span class="count">0/9</span><span class="meter mini" role="img" aria-label="0 of 9 steps ticked" title="0 of 9 steps ticked (0%)"><span class="fill" style="width:0.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-06.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-06.md">plan/task-06.md</a></p>
 <p><strong>In brief.</strong> <a href="#task-6-percolation-drain-capping-aerosols-snowhydrologymod-part-2--aerosolmod" class="task-ref">Task 6</a> covers the second half of <code>SnowHydrologyMod</code> plus <code>AerosolMod</code> — everything that moves water and aerosols through the snow pack and out of its bottom — now that index 0 may hold a moss layer rather than the bottom snow layer. Most of it is mechanical reindexing from <code>snl+1 .. 0</code> to <code>get_jtop_snow(c) .. get_jbot_snow(c)</code>, and must reduce exactly to current behaviour on columns without the moss slot. Two things beyond that:</p>
 <ol>
 <li><strong>One real behavioural change.</strong> Where the moss layer has thickness, water percolating out of the bottom snow layer lands in its liquid rather than going straight to soil layer 1, with <code>qflx_snow_drain</code> booking it so the snow balance still closes. Where the slot exists but is empty — the stub's default — it passes through to soil as now.</li>
@@ -1120,7 +1123,7 @@ git config -f .gitmodules submodule.ccs_config.fxtag
 <details class="sec" id="task-7-thermal-properties--heat-diffusion-factors-soiltemperaturemod-part-1" data-status="todo">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><h3 class="sec-title">Task 7: Thermal properties + heat-diffusion factors (SoilTemperatureMod part 1)</h3><span class="count">0/12</span><span class="meter mini" role="img" aria-label="0 of 12 steps ticked" title="0 of 12 steps ticked (0%)"><span class="fill" style="width:0.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-07.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-07.md">plan/task-07.md</a></p>
 <p><strong>In brief.</strong> <a href="#task-7-thermal-properties--heat-diffusion-factors-soiltemperaturemod-part-1" class="task-ref">Task 7</a> supplies the thermal properties the heat solve consumes — conductivity <code>thk</code>, heat capacity <code>cv</code>, the interface conductivities <code>tk</code>, and the <code>fact</code>/<code>fn</code> diffusion factors — on columns where index 0 may hold moss rather than the bottom snow layer. The snow branches are reindexed; the moss gets its own <code>thk</code>/<code>cv</code> from NVP parameters. Three things beyond that:</p>
 <ol>
 <li>
@@ -1233,7 +1236,7 @@ git config -f .gitmodules submodule.ccs_config.fxtag
 <details class="sec" id="task-8-banded-matrix-rhs-assembly-jtop-soiltemperaturemod-part-2" data-status="todo">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><h3 class="sec-title">Task 8: Banded matrix, RHS, assembly, jtop (SoilTemperatureMod part 2)</h3><span class="count">0/9</span><span class="meter mini" role="img" aria-label="0 of 9 steps ticked" title="0 of 9 steps ticked (0%)"><span class="fill" style="width:0.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-08.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-08.md">plan/task-08.md</a></p>
 <p><strong>In brief.</strong> <a href="#task-8-banded-matrix-rhs-assembly-jtop-soiltemperaturemod-part-2" class="task-ref">Task 8</a> puts the moss into the tridiagonal heat solve as its own matrix row, mapping the pack with <code>jtop(c) = snl(c) + jbot_sno(c)</code> so no special case is needed per snow state. Most of the work is harvesting the reference branch's block structure for the RHS and matrix assembly. Three things beyond that:</p>
 <ol>
 <li><strong>The moss↔soil coupling weight is the hard part.</strong> Moss loss must equal soil gain identically for every admissible combination of fractions — including where snow cover exceeds moss cover, the regime in which the reference branch creates energy. Derive the interface flux once and use that one weight in all four sub-blocks.</li>
@@ -1298,7 +1301,7 @@ frac_soil = max(0._r8, 1._r8 - frac_sno_eff - frac_h2osfc - frac_nvp_eff)
 <details class="sec" id="task-9-phase-change-soiltemperaturemod-part-3" data-status="todo">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><h3 class="sec-title">Task 9: Phase change (SoilTemperatureMod part 3)</h3><span class="count">0/7</span><span class="meter mini" role="img" aria-label="0 of 7 steps ticked" title="0 of 7 steps ticked (0%)"><span class="fill" style="width:0.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-09.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-09.md">plan/task-09.md</a></p>
 <p><strong>In brief.</strong> <a href="#task-9-phase-change-soiltemperaturemod-part-3" class="task-ref">Task 9</a> adds melt and freeze in the moss layer and reroutes the snow-versus-soil discriminators in <code>Phasechange</code> and <code>PhaseChangeH2osfc</code> so they key off the bottom snow index rather than a literal 0. The weighting must match whatever <a href="#task-8-banded-matrix-rhs-assembly-jtop-soiltemperaturemod-part-2" class="task-ref">Task 8</a> settled as its single coupling rule. Two things beyond that:</p>
 <ol>
 <li><strong>Moss phase change is accounted separately.</strong> It uses plain <code>tfrz</code>, stays out of <code>qflx_snomelt</code>/<code>qflx_snofrz</code> but inside <code>xmf</code>, and moss ice is capped at pore capacity with the excess pushed onward.</li>
@@ -1351,7 +1354,7 @@ frac_soil = max(0._r8, 1._r8 - frac_sno_eff - frac_h2osfc - frac_nvp_eff)
 <details class="sec" id="task-10-ground-temperature-blends--surface-humidity" data-status="todo">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><h3 class="sec-title">Task 10: Ground temperature blends + surface humidity</h3><span class="count">0/6</span><span class="meter mini" role="img" aria-label="0 of 6 steps ticked" title="0 of 6 steps ticked (0%)"><span class="fill" style="width:0.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-10.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-10.md">plan/task-10.md</a></p>
 <p><strong>In brief.</strong> <a href="#task-10-ground-temperature-blends--surface-humidity" class="task-ref">Task 10</a> turns the ground temperature into a four-way blend over snow, moss, soil and surface water, using the same fraction call at every site, and does the same for surface specific humidity. Two things beyond that:</p>
 <ol>
 <li><strong>Four blend sites plus cold start must agree.</strong> <code>t_grnd</code>, <code>t_grnd0</code>, the <code>BiogeophysPreFluxCalcs</code> surface temperature, and the <code>HydrologyNoDrainage</code> blend all have to mean the same thing on an NVP column, and <code>TemperatureType%InitCold</code> must produce that same thing at cold start. That routine is shared with <a href="#task-7-thermal-properties--heat-diffusion-factors-soiltemperaturemod-part-1" class="task-ref">Task 7</a>.</li>
@@ -1408,7 +1411,7 @@ frac_soil = max(0._r8, 1._r8 - frac_sno_eff - frac_h2osfc - frac_nvp_eff)
 <details class="sec" id="task-11-surface-fluxes--ground-heat-flux--energy-check" data-status="todo">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><h3 class="sec-title">Task 11: Surface fluxes + ground heat flux + energy check</h3><span class="count">0/8</span><span class="meter mini" role="img" aria-label="0 of 8 steps ticked" title="0 of 8 steps ticked (0%)"><span class="fill" style="width:0.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-11.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-11.md">plan/task-11.md</a></p>
 <p><strong>In brief.</strong> <a href="#task-11-surface-fluxes--ground-heat-flux--energy-check" class="task-ref">Task 11</a> gives the moss its own surface energy and moisture fluxes — sensible heat, evaporation, longwave emission — fills the ground heat flux <code>hs_nvp</code> that <a href="#task-8-banded-matrix-rhs-assembly-jtop-soiltemperaturemod-part-2" class="task-ref">Task 8</a> stubbed to zero, and adds the moss storage term to the soil energy balance check. Two things beyond that:</p>
 <ol>
 <li><strong>Flux seen by the atmosphere must equal flux lost by the moss.</strong> The <code>hs_nvp</code> accumulation over patches has to use the same patch gate as the flux definitions, or the two disagree for any non-vegetated patch structure.</li>
@@ -1464,7 +1467,7 @@ frac_soil = max(0._r8, 1._r8 - frac_sno_eff - frac_h2osfc - frac_nvp_eff)
 <details class="sec" id="task-12-radiation-constant-transmissivity" data-status="todo">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><h3 class="sec-title">Task 12: Radiation (constant transmissivity)</h3><span class="count">0/7</span><span class="meter mini" role="img" aria-label="0 of 7 steps ticked" title="0 of 7 steps ticked (0%)"><span class="fill" style="width:0.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-12.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-12.md">plan/task-12.md</a></p>
 <p><strong>In brief.</strong> <a href="#task-12-radiation-constant-transmissivity" class="task-ref">Task 12</a> splits absorbed shortwave between the moss and what lies beneath it using a constant transmissivity, and blends moss albedo into the ground albedo over the exposed-moss fraction. Two things beyond that:</p>
 <ol>
 <li><strong>Transmissivity ≡ 1 must reproduce current behaviour exactly</strong>, and the <code>sabg_lyr</code> conservation <code>endrun</code> stays armed — no bypass, no widened tolerance.</li>
@@ -1523,7 +1526,7 @@ frac_soil = max(0._r8, 1._r8 - frac_sno_eff - frac_h2osfc - frac_nvp_eff)
 <details class="sec" id="task-13-nvp-water-balance--soil-side-plumbing" data-status="todo">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><h3 class="sec-title">Task 13: NVP water balance + soil-side plumbing</h3><span class="count">0/8</span><span class="meter mini" role="img" aria-label="0 of 8 steps ticked" title="0 of 8 steps ticked (0%)"><span class="fill" style="width:0.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-13.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-13.md">plan/task-13.md</a></p>
 <p><strong>In brief.</strong> <a href="#task-13-nvp-water-balance--soil-side-plumbing" class="task-ref">Task 13</a> closes the moss water budget — in from rain, snowmelt, snow percolation and dew; out by evaporation, drainage and an ice push to snow — and wires the result into soil hydrology, infiltration, condensation renewal and surface water. Three things beyond that:</p>
 <ol>
 <li><strong>The withheld and credited amounts must match exactly.</strong> Whatever <code>SetQflxInputs</code> holds back from the soil is precisely what the moss is credited, in the same timestep, at every snow state. Any mismatch is a rain-through-snow leak.</li>
@@ -1580,7 +1583,7 @@ frac_soil = max(0._r8, 1._r8 - frac_sno_eff - frac_h2osfc - frac_nvp_eff)
 <details class="sec" id="task-14-conservation-accounting" data-status="todo">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><h3 class="sec-title">Task 14: Conservation accounting</h3><span class="count">0/7</span><span class="meter mini" role="img" aria-label="0 of 7 steps ticked" title="0 of 7 steps ticked (0%)"><span class="fill" style="width:0.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-14.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-14.md">plan/task-14.md</a></p>
 <p><strong>In brief.</strong> <a href="#task-14-conservation-accounting" class="task-ref">Task 14</a> makes moss water and heat appear in the column totals exactly once, keeps moss out of the snow total, and adds the moss-to-snow ice flux as a snow source. Two things beyond that:</p>
 <ol>
 <li><strong>Mass and heat must share one predicate.</strong> The reference branch adds the water but omits the heat when <code>snl == 0</code>, which is the kind of asymmetry that only shows up as a balance failure much later.</li>
@@ -1633,7 +1636,7 @@ frac_soil = max(0._r8, 1._r8 - frac_sno_eff - frac_h2osfc - frac_nvp_eff)
 <details class="sec" id="task-15-history-snow-field-fill--sno_-slices" data-status="todo">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><h3 class="sec-title">Task 15: History snow-field fill + SNO_* slices</h3><span class="count">0/4</span><span class="meter mini" role="img" aria-label="0 of 4 steps ticked" title="0 of 4 steps ticked (0%)"><span class="fill" style="width:0.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-15.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-15.md">plan/task-15.md</a></p>
 <p><strong>In brief.</strong> <a href="#task-15-history-snow-field-fill--sno_-slices" class="task-ref">Task 15</a> keeps the moss slot out of the eight <code>levsno</code> history fields — <code>SNO_ABS</code>, <code>SNO_ABS_ICE</code>, <code>SNO_T</code>, <code>SNO_T_ICE</code>, <code>SNO_TK</code>, <code>SNO_TK_ICE</code>, <code>SNO_Z</code> and <code>SNO_Z_ICE</code>. The bottom-justification in <code>hist_set_snow_field_2d</code> ends at <code>jbot_sno</code> instead of 0, and <code>num_snow_layers</code> is already honest. The one open question is whether excluding it in the fill is sufficient or the field slices need their bounds changed too — decide by reading the fill rather than by inspecting the registrations.</p>
 <p><strong>Files:</strong></p>
 <ul>
@@ -1667,7 +1670,7 @@ frac_soil = max(0._r8, 1._r8 - frac_sno_eff - frac_h2osfc - frac_nvp_eff)
 <details class="sec" id="task-16-unit-test-coverage-audit" data-status="todo">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><h3 class="sec-title">Task 16: Unit-test coverage audit</h3><span class="count">0/4</span><span class="meter mini" role="img" aria-label="0 of 4 steps ticked" title="0 of 4 steps ticked (0%)"><span class="fill" style="width:0.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-16.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-16.md">plan/task-16.md</a></p>
 <p><strong>In brief.</strong> <a href="#task-16-unit-test-coverage-audit" class="task-ref">Task 16</a> no longer batches unit tests — Global Constraints now require each task to write and commit its tests <em>before</em> its implementation, at Step 0a, and to bring them to green without editing them. What is left here is the audit: review the coverage accumulated across Tasks 5-15 against the spec, name what is untested, and close the gaps. The one case that was still queued in this task — <code>CombineSnowLayers</code> on an NVP column where the bottom layer vanishes, depositing into the moss when it has thickness and passing through to soil when it does not, booking <code>qflx_sl_top_soil</code> either way — moves to the task that first makes it writable, which is the one that gives the moss water to hold.</p>
 <p><strong>This case is worth the audit on its own.</strong> <code>BalanceCheckMod.F90:764</code> gates the snow balance on <code>snl &lt; 0</code> and forces <code>errh2osno = 0</code> otherwise, and <code>BalanceCheck</code> runs after <code>HydrologyNoDrainage</code> — so on the timestep the last snow layer dissolves, <code>snl</code> is already 0 and the check is skipped. <code>errh2o</code> still closes, and cannot tell &quot;into the moss&quot; from &quot;into soil layer 1&quot; because both are inside the column total. A unit test is the only thing that can pin it.</p>
 <p><strong>Files:</strong></p>
@@ -1705,7 +1708,7 @@ frac_soil = max(0._r8, 1._r8 - frac_sno_eff - frac_h2osfc - frac_nvp_eff)
 <details class="sec" id="task-17-remove-the-nvp-debug-traces" data-status="todo">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><h3 class="sec-title">Task 17: Remove the NVP debug traces</h3><span class="count">0/6</span><span class="meter mini" role="img" aria-label="0 of 6 steps ticked" title="0 of 6 steps ticked (0%)"><span class="fill" style="width:0.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-17.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-17.md">plan/task-17.md</a></p>
 <p><strong>In brief.</strong> <a href="#task-17-remove-the-nvp-debug-traces" class="task-ref">Task 17</a> deletes every <code>NVP_TRACE:</code> debug line, along with any wrapper, import or local that existed only to support one, before the final verification gates run. The acceptance test is not that the traces are gone but that <code>git diff ctsm5.4.028</code> contains zero <code>write(iulog</code> additions outside <code>use_nvp</code> guards: the reference branch's roughly 128 debug writes, many unguarded, are exactly what makes its <code>use_nvp=.false.</code> fail to reproduce the baseline. One judgement call up front — whether any trace has earned promotion to a permanent guarded diagnostic, which the spec allows.</p>
 <p>Runs <strong>before</strong> <a href="#task-18-verification--merge-rehearsal-spec-10" class="task-ref">Task 18</a> so the final verification gates and the merge rehearsal see the code that actually ships. Every trace added under the Global Constraints debug-trace rule is removed here.</p>
 <p><strong>Files:</strong> whichever carry <code>NVP_TRACE:</code> when this task starts — do not work from a list written earlier, it will be stale.</p>
@@ -1742,7 +1745,7 @@ frac_soil = max(0._r8, 1._r8 - frac_sno_eff - frac_h2osfc - frac_nvp_eff)
 <details class="sec" id="task-18-verification--merge-rehearsal-spec-10" data-status="todo">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><h3 class="sec-title">Task 18: Verification &amp; merge rehearsal (spec §10)</h3><span class="count">0/8</span><span class="meter mini" role="img" aria-label="0 of 8 steps ticked" title="0 of 8 steps ticked (0%)"><span class="fill" style="width:0.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-18.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-18.md">plan/task-18.md</a></p>
 <p><strong>In brief.</strong> <a href="#task-18-verification--merge-rehearsal-spec-10" class="task-ref">Task 18</a> runs the four verification gates — <code>use_nvp=.false.</code> bit-for-bit against <code>ctsm5.4.028</code>, the zero-thickness case against <code>use_nvp=.false.</code>, partial moss cover across a winter with every balance check armed, and exact restart — then rehearses the merge against <code>ctsm5.4.028_nvp</code> and checks the real conflict list against the one MERGE_NOTES predicts. Two things beyond that:</p>
 <ol>
 <li><strong>The cases are not specified anywhere.</strong> Compsets, resolutions, run lengths and baselines all have to be settled before this task can start.</li>
@@ -1788,7 +1791,7 @@ frac_soil = max(0._r8, 1._r8 - frac_sno_eff - frac_h2osfc - frac_nvp_eff)
 <details class="sec" id="task-19-review-deferred-and-future-work-before-the-planning-files-are-removed" data-status="todo">
 <summary><span class="chev" aria-hidden="true"></span><span class="pill todo"><span class="icon" aria-hidden="true"></span>To do</span><h3 class="sec-title">Task 19: Review deferred and future work before the planning files are removed</h3><span class="count">0/4</span><span class="meter mini" role="img" aria-label="0 of 4 steps ticked" title="0 of 4 steps ticked (0%)"><span class="fill" style="width:0.00%"></span></span></summary>
 <div class="sec-body">
-<p class="source">plan/task-19.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/task-19.md">plan/task-19.md</a></p>
 <p><strong>In brief.</strong> The spec, this plan and <code>MERGE_NOTES.md</code> are removed from the branch before it merges, and with them goes every record of what was deliberately left for later. This task is the user's review of that record while it still exists: each item gets a decision — carried somewhere that survives the merge, or dropped on purpose. It is a review, not implementation; it changes code only where a decision puts a comment at a site.</p>
 <ol>
 <li><strong>The ordering is load-bearing.</strong> This task runs after <a href="#task-18-verification--merge-rehearsal-spec-10" class="task-ref">Task 18</a> and <strong>before</strong> the rebase or cleanup that removes <code>.claude/plans/</code> and <code>MERGE_NOTES.md</code> from the branch. Run after that, the items survive only in commits nobody will reread, and anything not carried over is lost without anyone noticing.</li>
@@ -1812,7 +1815,7 @@ frac_soil = max(0._r8, 1._r8 - frac_sno_eff - frac_h2osfc - frac_nvp_eff)
 <details class="sec" id="spec-10-coverage">
 <summary><span class="chev" aria-hidden="true"></span><h2 class="sec-title">Spec §10 coverage</h2></summary>
 <div class="sec-body">
-<p class="source">plan/spec-10-coverage.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/spec-10-coverage.md">plan/spec-10-coverage.md</a></p>
 <p>Every item in spec §10 has a row here. Tasks fill in the evidence column as they go, and <strong><a href="#task-18-verification--merge-rehearsal-spec-10" class="task-ref">Task 18</a> audits this table</strong> and does not declare the branch done while a row is unsatisfied. The evidence column names what actually satisfies the requirement — a test, a procedure, a fixture — not a task number.</p>
 <p>The rows are of four kinds, because §10's items are not all the same shape — and a row can be more than one, as 10.4a and 10.5 are:</p>
 <ul>
@@ -1924,7 +1927,7 @@ frac_soil = max(0._r8, 1._r8 - frac_sno_eff - frac_h2osfc - frac_nvp_eff)
 <details class="sec" id="self-review-performed-per-writing-plans-skill">
 <summary><span class="chev" aria-hidden="true"></span><h2 class="sec-title">Self-Review (performed per writing-plans skill)</h2></summary>
 <div class="sec-body">
-<p class="source">plan/self-review.md</p>
+<p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/self-review.md">plan/self-review.md</a></p>
 <ul>
 <li><strong>Spec coverage:</strong> §1 decisions → Tasks 1-3 (1,2,7,8), §2 → Tasks 2,5; §3 → Tasks 7-9; §4a → 6,13; §4b → 10,11; §4c → 9; §4d → 5; §4e → 6; §4f → 12; §4g → 6; §5 → 14; §6 → 3; §7 → 1,3,15,16; §10 → 17. Gap check: spec §7 cold-start ordering → <a href="#task-3-nvplayerdynamicsmod--static-init-restart-cold-start" class="task-ref">Task 3</a> Step 2 + <a href="#task-5-snow-layer-lifecycle-reindex-snowhydrologymod-part-1" class="task-ref">Task 5</a> Step 1; <code>ch4Mod</code> clarifying comment (spec §2) → <strong>added to <a href="#task-5-snow-layer-lifecycle-reindex-snowhydrologymod-part-1" class="task-ref">Task 5</a> Step 5's sweep scope</strong> (one comment at ch4Mod's <code>j==0</code> pseudo-layer sites; include in that commit).</li>
 <li><strong>Type consistency:</strong> <code>get_jtop_snow</code>/<code>nvp_layer_exists</code>/<code>nvp_is_present</code>/<code>nvp_is_empty</code> (<a href="#task-2-columntype-members-and-query-functions" class="task-ref">Task 2</a>) used with those exact names throughout; <code>NVPEffectiveFractions</code> (<a href="#task-3-nvplayerdynamicsmod--static-init-restart-cold-start" class="task-ref">Task 3</a>) is the only fraction source in Tasks 8-13; <code>NVPParamsMod</code> names match <a href="#task-1-use_nvp-namelist--nvpparamsmod" class="task-ref">Task 1</a> declarations.</li>

@@ -38,8 +38,17 @@ IMPORTED_DISTRIBUTIONS = ["markdown-it-py", "mdit-py-plugins"]
 # letter follows it: task-05.md < task-05a.md < task-06.md.
 TASK_FILE_RE = re.compile(r"task-(\d{2})([a-z]?)")
 
-# Repo-relative link targets in the plan point at files in this repo.
-REPO_BLOB_URL = "https://github.com/samsrabin/norway-nvp-ctsm/blob/main/"
+# Repo-relative link targets in the plan point at files in this repo, as do
+# the page's links to the plan's own source files.
+REPO_URL = "https://github.com/samsrabin/norway-nvp-ctsm"
+REPO_BRANCH = "main"
+REPO_BLOB_URL = f"{REPO_URL}/blob/{REPO_BRANCH}/"
+REPO_TREE_URL = f"{REPO_URL}/tree/{REPO_BRANCH}/"
+# This script's directory, relative to the repository root. Taking the last
+# part from HERE keeps the links right if the directory is renamed;
+# check_plan_location() catches a move out of .claude/plans/.
+PLAN_REPO_PATH = ".claude/plans/" + HERE.name
+SPEC_FILE = "spec.md"
 
 DONE, IN_PROGRESS, TODO = "done", "in-progress", "todo"
 STATUS_LABEL = {DONE: "Done", IN_PROGRESS: "In progress", TODO: "To do"}
@@ -47,6 +56,16 @@ STATUS_LABEL = {DONE: "Done", IN_PROGRESS: "In progress", TODO: "To do"}
 
 def fail(msg):
     sys.exit(f"render_plan.py: error: {msg}")
+
+
+def check_plan_location():
+    """Exit unless this script sits at PLAN_REPO_PATH, which every link to the plan's own files assumes."""
+    if not HERE.as_posix().endswith("/" + PLAN_REPO_PATH):
+        fail(
+            f"{HERE} is not at {PLAN_REPO_PATH} relative to the repository root, "
+            "so links to the plan's files would point at the wrong place. "
+            "Update PLAN_REPO_PATH in render_plan.py to match where the plan now lives."
+        )
 
 
 def check_versions():
@@ -386,7 +405,9 @@ def render_section(md, section):
         parts.append(meter(ticked, total, "mini"))
     body = md.renderer.render(section.tokens, md.options, section.env)
     children = "".join(render_section(md, child) for child in section.children)
-    source = f'<p class="source">{PLAN_DIR.name}/{section.name}.md</p>\n'
+    source_path = f"{PLAN_DIR.name}/{section.name}.md"
+    source_url = f"{REPO_BLOB_URL}{PLAN_REPO_PATH}/{source_path}"
+    source = f'<p class="source"><a href="{esc(source_url)}">{source_path}</a></p>\n'
     return (
         f"<details {attrs}>\n<summary>{''.join(parts)}</summary>\n"
         f'<div class="sec-body">\n{source}{body}{children}</div>\n</details>\n'
@@ -529,6 +550,8 @@ details.sec[open] > summary .chev { transform: rotate(90deg); }
 .sec-title { font-size: 1.05em; font-weight: 600; margin: 0; flex: 1 1 320px; }
 .sec-body { padding: 0 18px 10px 18px; border-top: 1px solid var(--hairline); }
 .source { margin: 8px 0 0; color: var(--ink-2); font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.source a { color: inherit; }
+.source-links { margin: 10px 0 0; font-size: 0.9em; color: var(--ink-2); }
 
 ul.contains-task-list { padding-left: 1.6em; }
 li.task-list-item { list-style: none; }
@@ -566,6 +589,8 @@ def render_page(md, front, top_tasks, tasks, back):
         f'<strong>{n[DONE]}</strong> done · <strong>{n[IN_PROGRESS]}</strong> in progress · '
         f'<strong>{n[TODO]}</strong> to do'
     )
+    sources_url = f"{REPO_TREE_URL}{PLAN_REPO_PATH}/{PLAN_DIR.name}"
+    spec_url = f"{REPO_BLOB_URL}{PLAN_REPO_PATH}/{SPEC_FILE}"
     toc = "".join(render_toc_entry(s) for s in front + top_tasks + back)
     sections = "".join(render_section(md, s) for s in front + top_tasks + back)
     return f"""<!DOCTYPE html>
@@ -583,6 +608,7 @@ def render_page(md, front, top_tasks, tasks, back):
 <p class="page-title">{title.title_html}</p>
 <p class="tally">{tally}</p>
 <div class="overall">{meter(ticked, total, "big")}<span class="count">{ticked} of {total} steps ticked</span></div>
+<p class="source-links"><a href="{esc(sources_url)}">Plan sources</a> · <a href="{esc(spec_url)}">Spec</a></p>
 <div class="buttons"><button type="button" id="expand-all">Expand all</button><button type="button" id="collapse-all">Collapse all</button></div>
 </header>
 <nav class="toc" aria-label="Contents">
@@ -601,6 +627,7 @@ def render_page(md, front, top_tasks, tasks, back):
 
 
 def main():
+    check_plan_location()
     md = make_markdown()
     front, top_tasks, tasks, back, n_task_refs = collect_sections(md)
     OUTPUT.write_text(render_page(md, front, top_tasks, tasks, back), encoding="utf-8", newline="\n")
