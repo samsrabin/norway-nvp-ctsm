@@ -15,7 +15,7 @@ After any change under `plan/`, run from the repo root:
 conda run -n nvp_plan_render python .claude/plans/nvp-layer-always-present-stub/render_plan.py
 ```
 
-and commit the regenerated `plan.html` in the same commit as the edit. Never edit `plan.html` by hand. The `nvp_plan_render` env is built from `conda_env_render_plan.yml` beside the script; if it does not exist on this machine, ask the user rather than creating it. The renderer refuses to run if the installed packages differ from `requirements.txt`.
+and commit the regenerated `plan.html` in the same commit as the edit. Never edit `plan.html` by hand. The `nvp_plan_render` env is built from `conda_env_render_plan.yml` beside the script; if it does not exist on this machine, ask the user rather than creating it. The renderer refuses to run if the installed packages differ from `requirements.txt`. The PR workflow regenerates `plan.html` if a re-render is missed; a push straight to `main` gets no such repair in the tracked file.
 
 ## Files and order
 
