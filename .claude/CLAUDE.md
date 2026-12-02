@@ -97,6 +97,15 @@ reordered by someone optimizing for parallelism.
 - **Branch names** are the task number zero-padded to two digits, plus any letter suffix the plan gives it, then a very brief summary: `05g-more-unit-tests-for-initsnowlayers`, `07-nvp-thermal-properties`.
 - **Push only to `norway-nvp-ctsm`**, upstream or the user's fork, and never to `main`. Never push to any other remote (ESCOMP, `huitang-earth`, `samsrabin/CTSM`, or anything else).
 
+## Starting a task means reading more than its file
+
+The plan is one file per section under `.claude/plans/nvp-layer-always-present-stub/plan/`, and a request to start or resume a task usually names only that task: its number, its file, its issue, or its branch. The task's file does not repeat what binds every task, so before its Step 0, also read:
+
+- `overview.md`, `global-constraints.md`, and `execution-process.md`.
+- For a sub-task, its parent task's file (`task-05.md` for `task-05h.md`), which carries the interfaces, verification, and context its sub-tasks share.
+- `spec-10-coverage.md`, for the rows the task owns.
+- The sections of `spec.md` the task cites. The spec governs on any conflict.
+
 ## Each plan section covers its own task
 
 In a plan with per-task review gates, each task's section covers that task and
