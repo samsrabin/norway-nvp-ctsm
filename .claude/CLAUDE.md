@@ -40,6 +40,11 @@ Before finishing any change, check that `git diff --numstat` and
 `git diff -w --numstat` report identical counts for every file; if they differ,
 find the whitespace-only lines and restore them.
 
+## Line length
+
+- **Don't churn lines to satisfy line length.** Line length is enforced almost nowhere in this codebase — the exception is `python/`, where black and pylint hold it to 100 — so elsewhere a long new line is fine. Never reflow or re-wrap existing lines to make room for an edit or to tidy up. Where a limit is genuinely enforced, break only the offending line, even if that leaves some very short lines, rather than touching neighboring lines to make it look even.
+- **Never hard-wrap prose in Markdown files.** Hard wraps often break syntax highlighting. Write each paragraph or list item as one line. Wrap only where a line break is meaningful, e.g. inside a code block. Existing hard-wrapped Markdown stays as it is — re-wrapping it is the churn the previous rule forbids — so new paragraphs beside it will look longer than their neighbours.
+
 ## Commit messages
 
 Commit messages are summaries, not documentation. **Cap the body at 200 words** (headline and trailers don't count). If it takes more, the extra belongs somewhere else. These rules bind every commit on this branch, whoever or whatever makes it.
