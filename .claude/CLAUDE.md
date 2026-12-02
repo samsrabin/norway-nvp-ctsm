@@ -99,7 +99,7 @@ reordered by someone optimizing for parallelism.
 
 ## Starting a task means reading more than its file
 
-The plan is one file per section under `.claude/plans/nvp-layer-always-present-stub/plan/`, and a request to start or resume a task usually names only that task: its number, its file, its issue, or its branch. The task's file does not repeat what binds every task, so before its Step 0, also read:
+The plan is one file per section under `.claude/plans/nvp-layer-always-present-stub/plan/`, and a request to start or resume a task usually names only that task: its number, its file, its issue, or its branch. The task's file does not repeat what binds every task, so the orchestrating session, before the task's Step 0, also reads the files below. This list is the orchestrator's only: a subagent gets what "Subagent dispatch mechanics" gives it and reads nothing else from the plan, since `overview.md` and most of `execution-process.md` would tell it to do the orchestrator's work.
 
 - `overview.md`, `global-constraints.md`, and `execution-process.md`.
 - For a sub-task, its parent task's file (`task-05.md` for `task-05h.md`), which carries the interfaces, verification, and context its sub-tasks share.
@@ -161,8 +161,10 @@ project default. Where a plan's execution process does call for them (a fresh
 implementer per task, then reviewers):
 
 - An implementer receives only its own task's text as amended by that task's
-  review gate, the spec path, the harvest-worktree path, the checkout path, and
-  the plan's Global Constraints — never the whole plan, never the Self-Review
+  review gate (for a sub-task, with its parent task's text), the spec path, the
+  harvest-worktree path, the checkout path, the plan's Global Constraints, and
+  the Execution Process's step-5 commit rules and "Verification before every
+  commit" block — never the whole plan, never the Self-Review
   section. If the tree already carries orchestrator edits (the plan itself,
   `MERGE_NOTES.md`), tell the agent explicitly to leave those files alone.
 - **Name the skills the agent must invoke, in the dispatch itself.** A subagent
