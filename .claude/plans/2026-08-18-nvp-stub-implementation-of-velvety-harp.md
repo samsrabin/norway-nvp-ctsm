@@ -556,7 +556,7 @@ git config -f .gitmodules submodule.ccs_config.fxtag
 
 **Names follow the two tests already in that file**, which were renamed on 2026-08-27 from `overfillPack_{stock,nvp}` to `overfillPack_unevenSplit_{stock,nvp}` precisely so this task's additions would have something to be parallel to — see `designing-unit-test-cases` for the rule and Global Constraints for the name set. Each new case is a `_stock` / `_nvp` pair named for the branch it takes. **Leave `test_initSnowLayers_depth0_snl` and `test_initSnowLayers_depth1_snl` alone**: both are stock `ctsm5.4.028` tests, so renaming them to match would be divergence from the merge target for no gain, and `depth0_snl`'s single weak assertion is a reason to add `emptyPack_stock` beside it rather than to edit it.
 
-- [ ] **Step 0: Plan review.** Re-run the audit against HEAD before anything is written. The line numbers below are from 2026-08-27, and the holes were established against the only test file that calls `InitSnowLayers` — confirm that is still the only one, that no later task has added coverage, and that the branch windows below still follow from `SnowHydrologySetControlForTesting`'s values.
+- [ ] **Step 0: Plan review.** Re-run the audit against HEAD before anything is written. The line numbers below are from 2026-08-27, and the holes were established against `test_SnowHydrology_initSnowLayers.pf`, the only test file that checks what `InitSnowLayers` writes (`test_SnowHydrology_divideSnowLayers.pf` also calls it, but only to allocate `dzmin`/`dzmax_u`/`dzmax_l`) — confirm that is still so, that no later task has added coverage, and that the branch windows below still follow from `SnowHydrologySetControlForTesting`'s values.
 
 - [ ] **Step 1 — the comment fix (`SnowHydrologyMod.F90:3155-3157`).** It says the explicit `zi(c,0) = 0._r8` is there because "the slice above stops short of it when `jbot` is -1." The slice stops short of it on **every** column: on a stock column `jbot` is 0, so `zi(c,-nlevsno+0:jbot-1)` is `-nlevsno:-1`, where `ctsm5.4.028:3067` wrote `-nlevsno:0`. That line is what keeps the stock path b4b; the NVP slot is why the slice had to shrink, not why the line exists. Its own commit, separate from the test commit.
 
@@ -570,9 +570,11 @@ git config -f .gitmodules submodule.ccs_config.fxtag
 
 - [ ] **Step 4 — the single-layer assignment (`:3169`).** `test_initSnowLayers_singleLayer_{stock,nvp}`. One line, `dz(c,jbot) = snow_depth(c)`, executed by no test at all. On an NVP column a slip to `dz(c,0)` writes the snow depth straight into the moss thickness. Any depth in `[dzmin(1), dzmax_l(1)]`; cheapest of the three, and the pair is small.
 
+- [ ] **Step 4a — `overfillPack_unevenSplit_nvp`'s moss thickness.** The one edit to a test from before this task. Its `dz_nvp` of 0.02 equals `dzmax_u(1)`, the top snow layer it lays down, so `InitSnowLayers` writing that layer into the moss slot as well would leave the moss thickness unchanged and pass. Give it a `dz_nvp` that matches no thickness or depth the test lays down — the 0.045 the new NVP tests use.
+
 - [ ] **Step 5: Verify.** Build check and unit tests; the `SnowHydrology` binary grows. **No suite run** — everything here is test code except one comment, which cannot affect answers. Say so in the hand-off rather than leaving the user to work out whether `aux_clm` needs re-running.
 
-- [ ] **Step 6: Commit.** Two commits: the comment fix, then `git commit -am "Unit tests for the NVP snow pack creation reindex"`. The test commit is standalone and is never amended once it has been run — a finding against it becomes a new commit. No MERGE_NOTES row: their branch left `InitSnowLayers` unmodified, so the test file has no counterpart there and the comment is ours.
+- [ ] **Step 6: Commit.** The comment fix in its own commit, then `git commit -am "Unit tests for the NVP snow pack creation reindex"`. The test commit is standalone and is never amended — a finding against it becomes a new commit, run before it is made, per `writing-tests-before-the-implementer`. No MERGE_NOTES row: their branch left `InitSnowLayers` unmodified, so the test file has no counterpart there and the comment is ours.
 
 **Testing changes and expectations.**
 
