@@ -3,11 +3,13 @@
 # Renders the NVP stub plan (.claude/plans/nvp-layer-always-present-stub/plan/*.md) into plan.html.
 # - On a PR, job "rerender" commits a regenerated plan.html to the PR branch if the committed one is
 #   stale. A PR from a fork can't be pushed to, so there the job fails and names the command to run.
-# - On a push to main (or a manual run), job "deploy" renders the plan and publishes it to GitHub
-#   Pages. It renders from the sources rather than publishing the committed plan.html, so the page is
-#   right even after a push that skipped the re-render.
+# - On a push to main (or a manual run), job "deploy" publishes a site to GitHub Pages: the
+#   repository's README.md, rendered to HTML, at the site root, and the plan at a sub-path named
+#   for the plan's directory (/nvp-layer-always-present-stub/). It renders the plan from the
+#   sources rather than publishing the committed plan.html, so the page is right even after a push
+#   that skipped the re-render. The README's HTML is built only here and is never committed.
 
-name: Render and publish the NVP stub plan
+name: Render the NVP stub plan and publish the Pages site
 
 on:
   pull_request:
@@ -19,6 +21,8 @@ on:
     paths:
       - '.claude/plans/nvp-layer-always-present-stub/**'
       - '.github/workflows/nvp-plan.yml'
+      # The site root is the rendered README, so a README edit must redeploy too.
+      - 'README.md'
   # To re-run a deploy by hand: to republish, or if Pages wasn't enabled when the merge to main
   # landed. (The first deploy comes from that merge, since "Run workflow" only appears once this
   # file is on the default branch.) The github-pages environment refuses a run from any branch but
@@ -170,8 +174,73 @@ jobs:
 
       - name: Assemble the site
         run: |
-          mkdir -p _site
-          cp "$PLAN_DIR/plan.html" _site/index.html
+          plan_site_dir="_site/$(basename "$PLAN_DIR")"
+          mkdir -p "$plan_site_dir"
+          cp "$PLAN_DIR/plan.html" "$plan_site_dir/index.html"
+
+      # Parsed as render_plan.py parses the plan (raw HTML is escaped, not passed through), into a
+      # plain page with no timestamps, so the same README always gives the same bytes. The page
+      # title is the README's first heading, or the repository's name if there is none or its text is
+      # empty, so a README without a usable heading still deploys. Other problems with the README,
+      # such as its being missing or not valid UTF-8, still fail this step. The script and the name
+      # come from the environment rather than the command line so that conda run never has to pass a
+      # multi-line argument and the name is never interpolated into code.
+      - name: Render the README as the site's front page
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+          RENDER_README: |
+            import html
+            import os
+            import sys
+
+            from markdown_it import MarkdownIt
+            from mdit_py_plugins.tasklists import tasklists_plugin
+
+            src, out = sys.argv[1:]
+            md = MarkdownIt("commonmark", {"html": False}).enable(["table", "strikethrough"])
+            md.use(tasklists_plugin)
+            env = {}
+            # utf-8-sig drops a byte-order mark, which would otherwise hide a heading on the first line.
+            with open(src, encoding="utf-8-sig") as f:
+                tokens = md.parse(f.read(), env)
+            heading = next((i for i, tok in enumerate(tokens) if tok.type == "heading_open"), None)
+            title = ""
+            if heading is not None:
+                # An image contributes its alt text, built as the renderer builds its alt attribute;
+                # a line break inside the heading reads as a space.
+                for t in tokens[heading + 1].children:
+                    if t.type in ("text", "code_inline"):
+                        title += t.content
+                    elif t.type == "image":
+                        title += md.renderer.renderInlineAsText(t.children, md.options, env)
+                    elif t.type in ("softbreak", "hardbreak"):
+                        title += " "
+            title = title.strip() or os.environ["REPO_NAME"]
+            css = (
+                ":root { color-scheme: light dark; }\n"
+                "body { max-width: 46em; margin: 0 auto; padding: 1.5em 1em 4em;"
+                " font: 16px/1.6 system-ui, -apple-system, \"Segoe UI\", sans-serif; }\n"
+                "code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }\n"
+                "pre { overflow-x: auto; }\n"
+                "img { max-width: 100%; }\n"
+            )
+            page = (
+                "<!DOCTYPE html>\n"
+                '<html lang="en">\n'
+                "<head>\n"
+                '<meta charset="utf-8">\n'
+                '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+                f"<title>{html.escape(title, quote=True)}</title>\n"
+                f"<style>\n{css}</style>\n"
+                "</head>\n"
+                "<body>\n"
+                f"{md.renderer.render(tokens, md.options, env)}"
+                "</body>\n"
+                "</html>\n"
+            )
+            with open(out, "w", encoding="utf-8", newline="\n") as f:
+                f.write(page)
+        run: conda run -n nvp_plan_render python -I -c 'import os; exec(os.environ["RENDER_README"])' README.md _site/index.html
 
       - name: Set up Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b  # v5
