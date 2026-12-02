@@ -40,6 +40,20 @@ Before finishing any change, check that `git diff --numstat` and
 `git diff -w --numstat` report identical counts for every file; if they differ,
 find the whitespace-only lines and restore them.
 
+## Commit messages
+
+Commit messages are summaries, not documentation. **Cap the body at 200 words** (headline and trailers don't count). If it takes more, the extra belongs somewhere else. These rules bind every commit on this branch, whoever or whatever makes it.
+
+- **Never restate what a code comment already says.** Before writing a paragraph explaining a mechanism, check whether the explanation lives at the site. If it does, the message says only that the change happened. If it doesn't, write the comment — don't compensate in the log.
+- **No derivations, algebra, or worked arithmetic.** A message that shows its work is a comment in the wrong file.
+- **No unsourced numbers.** Figures in a message are permanent and read as established. If a number rests on an assumption with no citation, leave it out or say plainly that it is provisional and where it's tracked.
+- **No development history.** A commit message describes the commit, not how it came to be. Not "second review round", not what an earlier version of the change did, not which commits got squashed into this one. Not where the change came from (a review, a finding, a round), not a comparison with another commit, and no hash of a commit on the same unmerged branch. Test: would the sentence still be true and useful to someone reading this commit alone, a year from now? Provenance belongs in the hand-off, not the log.
+  - The log outlives every artifact that would explain such a sentence: the plan file and `MERGE_NOTES.md` are deleted at the merge, review threads are not in `git log`, and commits on an unmerged branch can be amended or rebased, leaving a hash of a sibling commit pointing at nothing. A sentence about a process step that has not happened yet ("the run is pending") is false from the moment it happens.
+
+Cover: what changed and why; deliberate divergences from a reference implementation or an upstream convention; anything a future bisect would need. State verification status honestly — including "not compiled, built or run" when that's the case. Verification status is not development history.
+
+Wrap the body at 72 columns.
+
 ## Tasks run strictly in order
 
 Every task in a plan is order-critical: Task N+1 does not begin until Task N is
