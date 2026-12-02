@@ -7,9 +7,9 @@ conda_env_render_plan.yml:
     conda run -n nvp_plan_render python .claude/plans/nvp-layer-always-present-stub/render_plan.py
 
 Each plan/*.md file becomes one collapsible section. A task's status (done,
-in progress, or to do) is worked out from its ticked checkboxes; a task file
-with no checkboxes of its own takes its status from the task files nested
-under it (task-NNx.md nests under task-NN.md, when that file exists).
+in progress, or to do) is worked out from its ticked checkboxes, counting its
+own and those of the task files nested under it (task-NNx.md nests under
+task-NN.md, when that file exists).
 Mentions of "Task N" in body text link to that task's section. The output is
 deterministic: no timestamps, and a fixed section order.
 """
@@ -150,11 +150,13 @@ class Section:
         self.total = 0
 
     def counts(self):
-        """(ticked, total) for this task: its own boxes, or its children's if it has none."""
-        if self.total == 0 and self.children:
-            child_counts = [child.counts() for child in self.children]
-            return sum(t for t, _ in child_counts), sum(n for _, n in child_counts)
-        return self.ticked, self.total
+        """(ticked, total) for this task: its own boxes plus all its children's."""
+        ticked, total = self.ticked, self.total
+        for child in self.children:
+            child_ticked, child_total = child.counts()
+            ticked += child_ticked
+            total += child_total
+        return ticked, total
 
     def status(self):
         ticked, total = self.counts()
@@ -557,6 +559,7 @@ openHash();
 def render_page(md, front, top_tasks, tasks, back):
     title = front[0]
     n = {s: sum(1 for t in tasks if t.status() == s) for s in (DONE, IN_PROGRESS, TODO)}
+    # Own boxes only, over every task file, so each box is counted once.
     ticked = sum(t.ticked for t in tasks)
     total = sum(t.total for t in tasks)
     tally = (
