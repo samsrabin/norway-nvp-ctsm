@@ -450,8 +450,8 @@ contains
     ! What zi(c,0) holds going into the call: anything but zero, so that the branch's own
     ! zi(c,0) = 0 assignment shows.
     real(r8), parameter :: zi_soil_marker = 7._r8
-    ! What the snow slots hold going into the call: never zero, so that a slot the zeroing
-    ! skipped cannot read back as zeroed, and distinct per slot and per array, so that a
+    ! What the snow slots hold going into the call: never zero, so that a skipped slot reads
+    ! back non-zero without the verdict resting on column initialization or empty_pack_depth's internals, and distinct per slot and per array, so that a
     ! failure names the slot. The multiplier runs 2, 3, ... from first_slot (first_interface
     ! for zi) downward, times one for dz, ten for z and a hundred for zi: dz(c,-4:0) holds
     ! 2, 3, 4, 5, 6, z(c,-4:0) 20 to 60 and zi(c,-5:-1) 200 to 600.
@@ -561,8 +561,8 @@ contains
     nlevsno = my_nlevsno
     call SnowHydrologySetControlForTesting()
     call setup_single_veg_patch(pft_type = 1)
-    ! empty_pack_depth makes a throwaway InitSnowLayers call, which zeroes the snow slots and zi(c,0);
-    ! the markers below are laid down after it so that they survive to the real call.
+    ! empty_pack_depth makes a throwaway InitSnowLayers call before jbot_sno is set to -1, so it zeroes the stock range, moss slot included: dz and z at -4:0 and zi at -5:0;
+    ! the markers below are laid down after it so that they survive to the real call, and the moss geometry after them overwrites slot 0.
     total_snow_depth = empty_pack_depth()
     allocate(snow_depth(bounds%begc:bounds%endc))
     snow_depth(:) = total_snow_depth
