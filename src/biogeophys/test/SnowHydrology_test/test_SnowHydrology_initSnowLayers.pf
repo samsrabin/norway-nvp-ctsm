@@ -484,8 +484,9 @@ contains
     ! in. InitSnowLayers prefills the snow slots with spval before any branch runs, so a
     ! snow slot the zeroing skipped reads back as spval, and nothing the test laid down in
     ! a snow slot would survive to the branch; the test lays down nothing there beyond the
-    ! moss geometry, which the prefill stops short of. zi(c,0) is the one other slot the
-    ! branch writes that the prefill does not reach. It starts out deliberately
+    ! moss geometry, which the prefill stops short of. Of the slots the branch writes,
+    ! zi(c,0) is the only one outside the snow slots, and so the only one the prefill
+    ! does not reach. It starts out deliberately
     ! unphysical rather than at the soil surface datum of zero, because the branch sets
     ! it to zero with a line of its own and only a non-zero starting value lets that line
     ! be seen; it is
