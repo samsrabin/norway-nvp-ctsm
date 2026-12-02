@@ -9,8 +9,9 @@ conda_env_render_plan.yml:
 Each plan/*.md file becomes one collapsible section. A task's status (done,
 in progress, or to do) is worked out from its ticked checkboxes; a task file
 with no checkboxes of its own takes its status from the task files nested
-under it (a "####" task file nests under the "###" task file before it). The
-output is deterministic: no timestamps, and a fixed section order.
+under it (a "####" task file nests under the "###" task file before it).
+Mentions of "Task N" in body text link to that task's section. The output is
+deterministic: no timestamps, and a fixed section order.
 """
 
 import html
@@ -93,6 +94,7 @@ check_versions()
 # Imported only after the version check, so a mismatched env fails with the
 # message above rather than with whatever the wrong version happens to raise.
 from markdown_it import MarkdownIt  # noqa: E402
+from markdown_it.token import Token  # noqa: E402
 from mdit_py_plugins.tasklists import tasklists_plugin  # noqa: E402
 
 
@@ -142,7 +144,8 @@ class Section:
         self.slug = ""
         self.title_text = ""
         self.title_html = ""
-        self.body_html = ""
+        self.tokens = []
+        self.env = {}
         self.ticked = 0
         self.total = 0
 
@@ -242,7 +245,61 @@ def load_section(md, section, path):
     section.title_text = "".join(t.content for t in inline if t.type in ("text", "code_inline"))
     section.title_html = md.renderer.renderInline(inline, md.options, env)
     section.ticked, section.total = count_boxes(tokens, path)
-    section.body_html = md.renderer.render(tokens[3:], md.options, env)
+    # The body is everything after the first heading, which goes in the summary.
+    section.tokens = tokens[3:]
+    section.env = env
+
+
+# "Task 18" or "Task 5c" as a whole word, not followed by a range ("Task 5a-5c").
+# "Tasks 1-3" never matches, because "Tasks" is not "Task ".
+TASK_REF_RE = re.compile(r"(?<![\w-])Task (\d+)([a-z]?)(?!\w)(?!\s*[-\u2013\u2014]\s*\d)")
+
+
+def task_key(name):
+    """'task-05a' -> '5a', the way the plan's text names that task."""
+    digits, letter = re.fullmatch(r"task-(\d{2})([a-z]?)", name).groups()
+    return str(int(digits)) + letter
+
+
+def link_task_refs(tokens, slugs):
+    """Turn each "Task N" in body text into a link to that task's section; return how many.
+
+    Only plain text outside links is touched, so mentions in code spans, code
+    blocks, and existing links stay as they are, as does a mention of a task
+    with no section.
+    """
+    count = 0
+    for tok in tokens:
+        if tok.type != "inline" or not tok.children:
+            continue
+        new_children, link_depth = [], 0
+        for child in tok.children:
+            if child.type == "link_open":
+                link_depth += 1
+            elif child.type == "link_close":
+                link_depth -= 1
+            if child.type != "text" or link_depth > 0:
+                new_children.append(child)
+                continue
+            text, pos = child.content, 0
+            for match in TASK_REF_RE.finditer(text):
+                slug = slugs.get(str(int(match.group(1))) + match.group(2))
+                if slug is None:
+                    continue
+                if match.start() > pos:
+                    new_children.append(Token("text", "", 0, content=text[pos : match.start()]))
+                link = Token("link_open", "a", 1)
+                link.attrSet("href", f"#{slug}")
+                link.attrSet("class", "task-ref")
+                new_children += [link, Token("text", "", 0, content=match.group()), Token("link_close", "a", -1)]
+                pos = match.end()
+                count += 1
+            if pos == 0:
+                new_children.append(child)
+            elif pos < len(text):
+                new_children.append(Token("text", "", 0, content=text[pos:]))
+        tok.children = new_children
+    return count
 
 
 def collect_sections(md):
@@ -286,7 +343,10 @@ def collect_sections(md):
             slug = f"{base}-{occurrences[base]}"
         occurrences[slug] = 0
         section.slug = slug
-    return front, top_tasks, tasks, back
+
+    task_slugs = {task_key(task.name): task.slug for task in tasks}
+    n_task_refs = sum(link_task_refs(section.tokens, task_slugs) for section in front + tasks + back)
+    return front, top_tasks, tasks, back, n_task_refs
 
 
 def esc(text):
@@ -306,7 +366,7 @@ def meter(ticked, total, cls):
     )
 
 
-def render_section(section):
+def render_section(md, section):
     attrs = f'class="sec" id="{esc(section.slug)}"'
     parts = ['<span class="chev" aria-hidden="true"></span>']
     if section.is_task:
@@ -321,22 +381,29 @@ def render_section(section):
     if section.is_task:
         parts.append(f'<span class="count">{ticked}/{total}</span>')
         parts.append(meter(ticked, total, "mini"))
-    children = "".join(render_section(child) for child in section.children)
+    body = md.renderer.render(section.tokens, md.options, section.env)
+    children = "".join(render_section(md, child) for child in section.children)
+    source = f'<p class="source">{PLAN_DIR.name}/{section.name}.md</p>\n'
     return (
         f"<details {attrs}>\n<summary>{''.join(parts)}</summary>\n"
-        f'<div class="sec-body">\n{section.body_html}{children}</div>\n</details>\n'
+        f'<div class="sec-body">\n{source}{body}{children}</div>\n</details>\n'
     )
 
 
 def render_toc_entry(section):
-    link = f'<a href="#{esc(section.slug)}">{section.title_html}</a>'
+    href = f"#{esc(section.slug)}"
+    title = f'<span class="toc-title">{section.title_html}</span>'
     if not section.is_task:
-        return f'<li class="toc-plain">{link}</li>\n'
+        return f'<li class="toc-plain"><a class="toc-link" href="{href}">{title}</a></li>\n'
     ticked, total = section.counts()
+    status = section.status()
     nested = ""
     if section.children:
-        nested = '<ul>\n' + "".join(render_toc_entry(c) for c in section.children) + "</ul>\n"
-    return f'<li>{pill(section.status())}{link}<span class="count">{ticked}/{total}</span>\n{nested}</li>\n'
+        nested = "<ul>\n" + "".join(render_toc_entry(c) for c in section.children) + "</ul>\n"
+    return (
+        f'<li class="{status}"><a class="toc-link" href="{href}">{pill(status)}{title}'
+        f'<span class="count">{ticked}/{total}</span></a>\n{nested}</li>\n'
+    )
 
 
 CSS = """
@@ -379,19 +446,30 @@ body {
   margin: 0; background: var(--page); color: var(--ink);
   font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
-main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 64px; }
+.layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); min-height: 100vh; }
+.side {
+  position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 20px 16px;
+  background: var(--surface); border-right: 1px solid var(--hairline);
+}
+main { max-width: 1100px; min-width: 0; padding: 20px 28px 64px; }
+@media (max-width: 900px) {
+  .layout { display: block; }
+  .side { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--hairline); }
+  main { padding: 16px; }
+}
 a { color: var(--link); }
+a.task-ref { text-decoration: none; border-bottom: 1px dotted var(--link); }
 code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
-code { background: var(--code-bg); border-radius: 4px; padding: 0.1em 0.3em; }
+code { background: var(--code-bg); border-radius: 4px; padding: 0.1em 0.3em; overflow-wrap: anywhere; }
 pre { background: var(--code-bg); border-radius: 6px; padding: 10px 12px; overflow-x: auto; }
-pre code { background: none; padding: 0; font-size: 1em; }
+pre code { background: none; padding: 0; font-size: 1em; overflow-wrap: normal; }
 blockquote { margin: 0.8em 0; padding: 0 1em; border-left: 3px solid var(--grid); color: var(--ink-2); }
 table { display: block; overflow-x: auto; border-collapse: collapse; margin: 0.8em 0; }
 th, td { border: 1px solid var(--grid); padding: 4px 8px; vertical-align: top; }
 th { text-align: left; }
 
-header.page { margin-bottom: 20px; }
-.page-title { font-size: 1.6em; font-weight: 600; margin: 0 0 6px; }
+header.page { margin-bottom: 16px; }
+.page-title { font-size: 1.15em; line-height: 1.3; font-weight: 600; margin: 0 0 8px; }
 .tally { color: var(--ink-2); margin: 0 0 8px; }
 .tally strong { color: var(--ink); font-weight: 600; }
 .overall { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -417,13 +495,17 @@ button {
 .pill.in-progress .icon { border: 2px solid var(--in-progress); background: linear-gradient(90deg, var(--in-progress) 50%, transparent 50%); }
 .pill.todo .icon { border: 2px solid var(--todo); }
 
-nav.toc { background: var(--surface); border: 1px solid var(--hairline); border-radius: 8px; padding: 10px 16px; margin-bottom: 20px; }
 nav.toc ul { list-style: none; margin: 0; padding: 0; }
-nav.toc ul ul { padding-left: 24px; }
-nav.toc li { margin: 4px 0; }
-nav.toc li > .pill { margin-right: 8px; }
-nav.toc li > .count { margin-left: 8px; }
+nav.toc ul ul { padding-left: 16px; }
 nav.toc .toc-heading { font-weight: 600; margin: 0 0 6px; }
+a.toc-link {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: baseline;
+  padding: 3px 6px; border-radius: 6px; color: var(--ink); text-decoration: none; font-size: 0.9em;
+}
+.toc-plain a.toc-link { grid-template-columns: minmax(0, 1fr); }
+a.toc-link:hover { background: var(--code-bg); }
+a.toc-link .pill { min-width: 8em; align-self: center; }
+nav.toc li.done > a.toc-link .toc-title { color: var(--ink-2); }
 
 details.sec { background: var(--surface); border: 1px solid var(--hairline); border-radius: 8px; margin: 10px 0; }
 details.sec details.sec { margin: 10px 0; }
@@ -432,10 +514,12 @@ details.sec > summary {
   flex-wrap: wrap; padding: 8px 14px;
 }
 details.sec > summary::-webkit-details-marker { display: none; }
+details.sec:target > summary { outline: 2px solid var(--link); outline-offset: -2px; border-radius: 8px; }
 .chev { width: 0; height: 0; border-style: solid; border-width: 5px 0 5px 7px; border-color: transparent transparent transparent var(--ink-2); transition: transform 0.1s; flex: none; }
 details.sec[open] > summary .chev { transform: rotate(90deg); }
 .sec-title { font-size: 1.05em; font-weight: 600; margin: 0; flex: 1 1 320px; }
 .sec-body { padding: 0 18px 10px 18px; border-top: 1px solid var(--hairline); }
+.source { margin: 8px 0 0; color: var(--ink-2); font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 
 ul.contains-task-list { padding-left: 1.6em; }
 li.task-list-item { list-style: none; }
@@ -463,7 +547,7 @@ openHash();
 """
 
 
-def render_page(front, top_tasks, tasks, back):
+def render_page(md, front, top_tasks, tasks, back):
     title = front[0]
     n = {s: sum(1 for t in tasks if t.status() == s) for s in (DONE, IN_PROGRESS, TODO)}
     ticked = sum(t.ticked for t in tasks)
@@ -473,7 +557,7 @@ def render_page(front, top_tasks, tasks, back):
         f'<strong>{n[TODO]}</strong> to do'
     )
     toc = "".join(render_toc_entry(s) for s in front + top_tasks + back)
-    sections = "".join(render_section(s) for s in front + top_tasks + back)
+    sections = "".join(render_section(md, s) for s in front + top_tasks + back)
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -483,7 +567,8 @@ def render_page(front, top_tasks, tasks, back):
 <style>{CSS}</style>
 </head>
 <body>
-<main>
+<div class="layout">
+<aside class="side">
 <header class="page">
 <p class="page-title">{title.title_html}</p>
 <p class="tally">{tally}</p>
@@ -495,7 +580,10 @@ def render_page(front, top_tasks, tasks, back):
 <ul>
 {toc}</ul>
 </nav>
+</aside>
+<main>
 {sections}</main>
+</div>
 <script>{JS}</script>
 </body>
 </html>
@@ -504,9 +592,9 @@ def render_page(front, top_tasks, tasks, back):
 
 def main():
     md = make_markdown()
-    front, top_tasks, tasks, back = collect_sections(md)
-    OUTPUT.write_text(render_page(front, top_tasks, tasks, back), encoding="utf-8", newline="\n")
-    print(f"Wrote {OUTPUT}")
+    front, top_tasks, tasks, back, n_task_refs = collect_sections(md)
+    OUTPUT.write_text(render_page(md, front, top_tasks, tasks, back), encoding="utf-8", newline="\n")
+    print(f"Wrote {OUTPUT} ({n_task_refs} task cross-references linked)")
 
 
 if __name__ == "__main__":
