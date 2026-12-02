@@ -27,10 +27,6 @@ Add no `ExpectedTestFails.xml` entries in advance for a submodule bump. If an
 the first thing to check; speculative expected-fail entries would only mask that
 signal.
 
-## This phase is about running, not science
-
-The goal of this phase is ONLY to get CTSM running with all the relevant "moss as soil layer" processes, with no conservation errors. The moss biology is stubbed and will not be ready to do science with when this phase is complete. Do not look for, raise, or suggest issues about parameterization: parameter values, functional forms, or how physically realistic the stubbed moss behaves. Where a task needs a value chosen (a testmod's `dz_nvp`, say), choose it to be valid and to exercise the code paths under test.
-
 ## Check the tracker before raising a problem
 
 Before raising anything that looks like an issue, check whether it is already tracked at `samsrabin/norway-nvp-ctsm`: open **and closed** issues, and open PRs. If it is, cite the number rather than re-raising it. If it is not, report it to the user; never open an issue yourself.
