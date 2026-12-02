@@ -31,6 +31,12 @@ signal.
 
 The goal of this phase is ONLY to get CTSM running with all the relevant "moss as soil layer" processes, with no conservation errors. The moss biology is stubbed and will not be ready to do science with when this phase is complete. Do not look for, raise, or suggest issues about parameterization: parameter values, functional forms, or how physically realistic the stubbed moss behaves. Where a task needs a value chosen (a testmod's `dz_nvp`, say), choose it to be valid and to exercise the code paths under test.
 
+## Check the tracker before raising a problem
+
+Before raising anything that looks like an issue, check whether it is already tracked at `samsrabin/norway-nvp-ctsm`: open **and closed** issues, and open PRs. If it is, cite the number rather than re-raising it. If it is not, report it to the user; never open an issue yourself.
+
+The repo is public, so the unauthenticated API works for reading even where `gh` is unavailable or not logged in: `curl -s 'https://api.github.com/repos/samsrabin/norway-nvp-ctsm/issues?state=all&per_page=100'` returns issues and PRs together. On Derecho, `gh` needs `module load gh` first, in the same shell command.
+
 ## No whitespace-only changes
 
 Do not modify a line when the only change is whitespace: no re-aligning an
