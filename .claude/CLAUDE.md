@@ -6,7 +6,7 @@ conflicts here.
 
 ## The merge target governs
 
-`hui-moss/permanent-nvp-layer` exists to be merged into `ctsm5.4.028_nvp`.
+The `main` branch of `norway-nvp-ctsm` exists to be merged into `ctsm5.4.028_nvp`.
 Minimizing the conflict set with that branch is the governing constraint, so
 where a choice is neutral-to-bad for stock CTSM but matches the merge target,
 **match the merge target** — for design conventions and for submodule pointers
