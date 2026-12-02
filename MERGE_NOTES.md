@@ -5,8 +5,8 @@ divergence from that branch gets a row in "Intentional merge conflicts" as the
 task that creates it lands, so the merge rehearsal (Task 18) has a checklist to
 compare the real conflict set against.
 
-Plan: `.claude/plans/2026-08-18-nvp-stub-implementation-of-velvety-harp.md`
-Spec: `.claude/plans/this-is-the-community-velvety-harp.md` (governs on conflict)
+Plan: `.claude/plans/nvp-layer-always-present-stub/plan/`
+Spec: `.claude/plans/nvp-layer-always-present-stub/spec.md` (governs on conflict)
 
 ## Workspace
 
