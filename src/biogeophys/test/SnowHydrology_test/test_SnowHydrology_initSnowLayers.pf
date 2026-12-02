@@ -465,8 +465,9 @@ contains
     nlevsno = my_nlevsno
     call SnowHydrologySetControlForTesting()
     call setup_single_veg_patch(pft_type = 1)
-    ! empty_pack_depth makes a throwaway InitSnowLayers call, which zeroes the snow slots and zi(c,0);
-    ! the markers below are laid down after it so that they survive to the real call.
+    ! empty_pack_depth makes a throwaway InitSnowLayers call, which zeroes the snow slots
+    ! and zi(c,0); the markers below are laid down after it so that they survive to the
+    ! real call.
     total_snow_depth = empty_pack_depth()
     allocate(snow_depth(bounds%begc:bounds%endc))
     snow_depth(:) = total_snow_depth
