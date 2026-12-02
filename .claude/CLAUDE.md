@@ -68,11 +68,24 @@ baseline destroys the measurement with no way to recover it — and overlapping
 tasks make a review gate meaningless, because the reviewer can no longer tell
 which task produced what.
 
+**Finished means merged:** Task N is finished when its PR is merged into `norway-nvp-ctsm` main. The one exception is in "Task branches" below.
+
 Write plans so each task ends with an independently reviewable deliverable, and
 do not batch or interleave, even to save a dispatch. Where an ordering is
 load-bearing rather than merely conventional, say so *in the plan* and say what
 breaks if it is violated; a plan that only implies its ordering will get
 reordered by someone optimizing for parallelism.
+
+## Task branches
+
+`norway-nvp-ctsm` means `github.com/samsrabin/norway-nvp-ctsm` (the upstream) or the user's own fork of it. Remote names differ between clones, so find the right remote by its URL in `git remote -v`, not by its name.
+
+- **The plan is authoritative for a task's text.** Some tasks also have a GitHub issue carrying a copy of their plan text; where the two differ, the task's file under `.claude/plans/nvp-layer-always-present-stub/plan/` wins.
+- **One new branch per task, from the latest upstream `main`.** Fetch the upstream remote first so the base is current, then branch from its `main`, not from a local `main` that may be stale.
+- **The exception:** the upstream owner, `samsrabin`, may comment on the previous task's PR that the next task can start before that PR merges, naming the commit to start from (as on PR #11: "feel free to start a new branch from 0ad472d"). Then branch from the commit that comment names. A comment from anyone else does not count.
+- **Catching up after that predecessor merges.** If the branch has no PR yet, rebase it onto upstream `main`; if it was already pushed, push with `git push --force-with-lease`, which is the only force-push allowed. Once the branch has a PR, merge upstream `main` into it instead, and never rebase or force-push it.
+- **Branch names** are the task number zero-padded to two digits, plus any letter suffix the plan gives it, then a very brief summary: `05g-more-unit-tests-for-initsnowlayers`, `07-nvp-thermal-properties`.
+- **Push only to `norway-nvp-ctsm`**, upstream or the user's fork, and never to `main`. Never push to any other remote (ESCOMP, `huitang-earth`, `samsrabin/CTSM`, or anything else).
 
 ## Each plan section covers its own task
 
