@@ -80,7 +80,9 @@ pinning anything. Cut it.**
 
 ## The test commit
 
-**Standalone, and never amended once it has been run.** Amending destroys the red evidence: the
+**Every commit that adds or changes a test is run before it is made** — the writer's original, a correction, a fix for a review finding, a fixture change. Run the suite, confirm the changed tests ran, and produce mutation evidence for every green-throughout assertion added or changed; then commit. A commit message that says a run is pending describes a commit that should not exist. If the tests cannot be run where you are, stop and say so; do not commit and leave the run to someone else.
+
+**Standalone, and never amended.** Amending destroys the red evidence: the
 commit a reviewer would check out to watch the test fail stops existing, and an amendable test
 commit makes the diff check below meaningless. This **overrides any amend-the-commit review
 loop** for these commits specifically — a review finding against a test becomes a new commit.
@@ -126,7 +128,7 @@ There is no red-first track at all: the whole task is green-throughout and the w
 green. The mutation duty then **splits**. The writer mutates every assertion it lands, **and
 the reviewer independently mutates too**, choosing its own mutations rather than re-running the
 writer's. A test that detects only the mutation its author had in mind reads as coverage
-without being coverage.
+without being coverage. The reviewer's mutations are in addition to the writer's, never instead of them.
 
 ## The anti-retrofit check
 
@@ -153,7 +155,7 @@ implementation, or the requirement was misread before the tests were written.
 ## A test that has to change is a finding, not a formality
 
 It means the requirement was misread before implementation started. Allowed — never silent:
-**its own commit**, the reason in the hand-off, and the requirement text corrected to match.
+**its own commit, run and mutated before it is made**, the reason in the hand-off, and the requirement text corrected to match.
 Never folded into the implementation commit.
 
 ## Rationalizations
@@ -173,6 +175,8 @@ Never folded into the implementation commit.
 | "It's red at the test commit, so no mutation is needed" | True for that test. Every green-throughout test in the same commit still owes one. |
 | "The suite came back green, so my new test passes" | Or it never ran. Confirm the count moved by the number of tests you added. |
 | "Both reviewers would just re-run the same mutation" | On retrofitted coverage that is the point of failure — the reviewer picks its own. |
+| "I'll commit now and note the run is pending" | The note is permanent and goes false the moment the run happens. Run first. |
+| "The reviewer mutates independently, so it'll be caught" | Review is the second half of the duty, not a substitute for the first. |
 
 ## Red flags — STOP
 
@@ -184,3 +188,4 @@ Never folded into the implementation commit.
 - Reviewing the implementation commit without the test commit
 - An empty diff check run from anywhere but the repository root
 - "I'll add the tests after this builds"
+- A commit message saying a test run or mutation is pending
