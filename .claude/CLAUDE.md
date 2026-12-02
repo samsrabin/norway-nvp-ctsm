@@ -42,7 +42,7 @@ find the whitespace-only lines and restore them.
 
 ## Line length
 
-- **Don't churn lines to satisfy line length.** Line length is enforced almost nowhere in this codebase — the exception is `python/`, where black and pylint hold it to 100 — so elsewhere a long new line is fine. Never reflow or re-wrap existing lines to make room for an edit or to tidy up. Where a limit is genuinely enforced, break only the offending line, even if that leaves some very short lines, rather than touching neighboring lines to make it look even.
+- **Don't churn lines to satisfy line length.** Line length is enforced almost nowhere in this codebase — the exception is `python/`, where black and pylint hold it to 100 — so a long new line is fine where nothing nearby is wrapped. Where a line you add or edit sits among lines that are already wrapped, such as a comment block wrapped at a consistent width, follow that wrapping: break your new or edited text at about the width of its neighbours. Never reflow or re-wrap existing lines to make room for an edit or to tidy up. Where a limit is genuinely enforced, break only the offending line, even if that leaves some very short lines, rather than touching neighboring lines to make it look even.
 - **Never hard-wrap prose in Markdown files.** Hard wraps often break syntax highlighting. Write each paragraph or list item as one line. Wrap only where a line break is meaningful, e.g. inside a code block. Existing hard-wrapped Markdown stays as it is — re-wrapping it is the churn the previous rule forbids — so new paragraphs beside it will look longer than their neighbours.
 
 ## Commit messages
