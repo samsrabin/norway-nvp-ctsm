@@ -1,6 +1,6 @@
 ## Global Constraints
 
-- Work happens in the **user's dedicated checkout with a pre-made working branch** (path and branch name confirmed with the user at execution start; based on `ctsm5.4.028`). Do NOT create a new branch or worktree for the implementation.
+- Work happens in the **user's dedicated checkout** (path confirmed with the user at execution start), on **a new branch for each task**, created and named as the "Task branches" section of `.claude/CLAUDE.md` says. Do NOT create a worktree for the implementation.
 - Harvest source (read-only): a git worktree of branch `ctsm5.4.028_nvp` at **`.worktrees/ctsm5.4.028_nvp`**, in the top level of the dedicated checkout, detached at **`103082a17`** — the commit the spec audited, so every "theirs `:NNNN`" line reference in this plan holds verbatim. The branch is not local; it lives on remote `huitang-earth` (`git@github.com:huitang-earth/CTSM.git`). Created once in Task 0:
 
 ```bash

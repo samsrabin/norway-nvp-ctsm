@@ -226,7 +226,7 @@ li.task-list-item:not(.checked) { color: var(--ink); }
 <div class="sec-body">
 <p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/global-constraints.md">plan/global-constraints.md</a></p>
 <ul>
-<li>Work happens in the <strong>user's dedicated checkout with a pre-made working branch</strong> (path and branch name confirmed with the user at execution start; based on <code>ctsm5.4.028</code>). Do NOT create a new branch or worktree for the implementation.</li>
+<li>Work happens in the <strong>user's dedicated checkout</strong> (path confirmed with the user at execution start), on <strong>a new branch for each task</strong>, created and named as the &quot;Task branches&quot; section of <code>.claude/CLAUDE.md</code> says. Do NOT create a worktree for the implementation.</li>
 <li>Harvest source (read-only): a git worktree of branch <code>ctsm5.4.028_nvp</code> at <strong><code>.worktrees/ctsm5.4.028_nvp</code></strong>, in the top level of the dedicated checkout, detached at <strong><code>103082a17</code></strong> — the commit the spec audited, so every &quot;theirs <code>:NNNN</code>&quot; line reference in this plan holds verbatim. The branch is not local; it lives on remote <code>huitang-earth</code> (<code>git@github.com:huitang-earth/CTSM.git</code>). Created once in <a href="#task-0-checkout-confirmation-verification-harness-merge_notes" class="task-ref">Task 0</a>:</li>
 </ul>
 <pre><code class="language-bash">git fetch huitang-earth ctsm5.4.028_nvp
@@ -299,7 +299,7 @@ git worktree add --detach .worktrees/ctsm5.4.028_nvp 103082a17
 <p class="source"><a href="https://github.com/samsrabin/norway-nvp-ctsm/blob/main/.claude/plans/nvp-layer-always-present-stub/plan/execution-process.md">plan/execution-process.md</a></p>
 <ol>
 <li>
-<p>Work happens in the user's dedicated checkout on its working branch (confirmed in <a href="#task-0-checkout-confirmation-verification-harness-merge_notes" class="task-ref">Task 0</a>).</p>
+<p>Work happens in the user's dedicated checkout (confirmed in <a href="#task-0-checkout-confirmation-verification-harness-merge_notes" class="task-ref">Task 0</a>), on the task's own branch (see Global Constraints).</p>
 </li>
 <li>
 <p><strong>Every task opens with Step 0: plan review — performed by the orchestrating session, NOT by a subagent</strong> (subagents cannot ask the user anything). Read this task's text against the spec and the actual code it will touch, then <strong>STOP and put to the user</strong>: clarifying questions, problems foreseen, cleanup the task text needs, and anything the task depends on that isn't true yet. Proceed to Step 1 only after the user answers. If Step 0 turns up nothing, say so in one line and ask to proceed anyway — the stop is unconditional.</p>
