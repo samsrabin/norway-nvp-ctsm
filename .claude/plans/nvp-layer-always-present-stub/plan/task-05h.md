@@ -1,5 +1,7 @@
 ### Task 5h: Lay down the moss slot through `NVPLayerInit` in the snow-geometry tests
 
+**Dropped (user, 2026-12-02).** It complicated the snow-geometry tests for little gain. Its main benefit, unit coverage of `NVPLayerInit`, belongs in tests of that routine, which Task 16's audit calls for. The text below is kept as written and is not to be carried out.
+
 **In brief.** The eight NVP tests in `test_SnowHydrology_initSnowLayers.pf` (four) and `test_SnowHydrology_divideSnowLayers.pf` (four) claim the moss slot by hand, copying the `jbot_sno`, `dz(c,0)`, `z(c,0)` and `zi(c,-1)` assignments `NVPLayerInit` makes. They then assert that the routine under test leaves that geometry as it went in, so if `NVPLayerInit`'s convention changed they would keep passing against a layout the model no longer produces. This task has them call `NVPLayerInit` and then apply only their deliberate departures from it, such as the off-midpoint moss node. Test-side only — no model code changes — so it cannot move answers and needs no suite run. Same shape as Task 5g: every test is green throughout, and both the writer and the reviewer mutate.
 
 1. **`NVPLayerInit` reads global state.** It returns at once unless `use_nvp` (`clm_varctl`) is on, and takes the thickness and cover from `dz_nvp` and `frac_nvp` (`NVPParamsMod`). Each test that sets them must have `tearDown` reset them, or they leak into later tests in the same executable — including the stock tests, which must run with `use_nvp` off.
