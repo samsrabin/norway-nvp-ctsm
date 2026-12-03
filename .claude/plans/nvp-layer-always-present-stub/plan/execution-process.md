@@ -20,6 +20,7 @@
 **Tick each step's box as its work comes in, not at approval or merge.** Step 0 is ticked when its resolutions are written into this file; a later step when the commit carrying it is made, or for a Verify step when verification passes. The orchestrator does the ticking, since implementers receive only their task text and never edit this file. A box left unticked means the work has not landed.
 
 **Verification before every commit:**
+- **`qcmd` is for login nodes only.** It submits the command to a compute node. On a compute node already (`$PBS_JOBID` is set), run the command without the `qcmd --` prefix.
 - **Build check**: from the dedicated checkout, `cd test-bld && qcmd -- ./case.build` (a dedicated case at the top level of the checkout). Expected: build completes with no errors. `test-bld/` is write-protected — run the build from it, never edit anything under it.
   - **When the task adds a new `.F90`**, the build cache will not notice it: CIME derives `Srcfiles` from `Filepath`, and adding a file to an existing source directory does not touch `Filepath`, so the build fails with `error #7002` (`ctsm-system-tests` has the mechanism). Force the refresh first — `touch /glade/derecho/scratch/samrabin/test-bld/bld/intel/mpich/debug/nothreads/clm/obj/Filepath` — or `./case.build --clean lnd`. Confirmed empirically in Task 1.
 - **Unit tests** (required for any commit that touches Fortran): from the checkout's `src/` directory, `qcmd -- ../cime/scripts/fortran_unit_testing/run_tests.py --build-dir unit_tests.temp`. Expected: all tests pass.
