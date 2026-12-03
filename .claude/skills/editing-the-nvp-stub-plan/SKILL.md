@@ -1,6 +1,6 @@
 ---
 name: editing-the-nvp-stub-plan
-description: Use when adding, editing, ticking, unticking, renaming, renumbering, splitting, or merging any file under .claude/plans/nvp-layer-always-present-stub/plan/, when writing a new task or sub-task for that plan, or when the rendered plan.html shows a task in the wrong place, with the wrong status or count, or with a "Task N" link that goes to the wrong section.
+description: Use when adding, editing, ticking, unticking, renaming, renumbering, splitting, merging, or dropping any file under .claude/plans/nvp-layer-always-present-stub/plan/, when writing a new task or sub-task for that plan, or when the rendered plan.html shows a task in the wrong place, with the wrong status or count, or with a "Task N" link that goes to the wrong section.
 ---
 
 # Editing the NVP stub plan
@@ -34,6 +34,7 @@ and commit the regenerated `plan.html` in the same commit as the edit. Never edi
 - **A task's count is its own boxes plus all its sub-tasks' boxes.** No ticked boxes means to do, all ticked means done, anything in between means in progress. A task file with no boxes and no sub-tasks counts as to do. In-progress sections start open on the page.
 - The header's step total counts each box once, and its done / in progress / to do tally counts each task file once, so a parent and its sub-tasks each appear there.
 - Front and back matter get no status, and any boxes in them are left out of the header's step total.
+- **To drop a task, make the first paragraph after its heading open with `**Dropped`**, e.g. `**Dropped (user, 2026-12-02).** why`, and leave its steps as they are. The task then shows as dropped, its sub-tasks go with it, and none of their boxes count, either towards a parent task's status or the header's step total; the header tallies dropped tasks separately. A paragraph opening with `**Dropped` anywhere else, or in front or back matter, makes the renderer exit.
 
 ## "Task N" mentions become links
 
@@ -50,4 +51,4 @@ and commit the regenerated `plan.html` in the same commit as the edit. Never edi
 
 ## When the renderer exits
 
-It exits with a message naming what is wrong: the plan file and, where it can, the line, or the packages that disagree with `requirements.txt`. The causes a plan editor will meet are: a mis-named `task-*` file; a non-task file in `plan/` that is not in `FRONT`/`BACK`, or a file listed there that is missing from `plan/`; a file that doesn't start with a heading; a box followed by whitespace other than a space; and installed packages that differ from `requirements.txt`, an imported package left unpinned there, or a `requirements.txt` line that is not an exact `name==version` pin. Fix the source file or the env; don't loosen the renderer to make a file pass.
+It exits with a message naming what is wrong: the plan file and, where it can, the line, or the packages that disagree with `requirements.txt`. The causes a plan editor will meet are: a mis-named `task-*` file; a non-task file in `plan/` that is not in `FRONT`/`BACK`, or a file listed there that is missing from `plan/`; a file that doesn't start with a heading; a box followed by whitespace other than a space; a `**Dropped` paragraph anywhere but first after a task's heading; and installed packages that differ from `requirements.txt`, an imported package left unpinned there, or a `requirements.txt` line that is not an exact `name==version` pin. Fix the source file or the env; don't loosen the renderer to make a file pass.
