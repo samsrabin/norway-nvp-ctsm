@@ -125,10 +125,7 @@ against working code proves nothing until you have seen it fail.
 ## Retrofitting coverage to code that already landed
 
 There is no red-first track at all: the whole task is green-throughout and the writer expects
-green. The mutation duty then **splits**. The writer mutates every assertion it lands, **and
-the reviewer independently mutates too**, choosing its own mutations rather than re-running the
-writer's. A test that detects only the mutation its author had in mind reads as coverage
-without being coverage. The reviewer's mutations are in addition to the writer's, never instead of them.
+green. The writer mutates every assertion it lands and reports each mutation and what it reddened in the hand-off. **The reviewer does not redo that work by default.** Where the hand-off reports a two-sided mutation for every assertion added or changed, the reviewer reads that evidence and does not run mutations of its own. It mutates only with a concrete reason for suspicion: an assertion with no reported mutation, a reported mutation that was one-sided or stopped the test before the assertion it claims, or a test whose fixture could satisfy its assertions whether or not setup did its job (a value captured from the arrays rather than a literal, or a fixed point of the code under test). Then it chooses its own mutations rather than re-running the writer's, since a test that detects only the mutation its author had in mind reads as coverage without being coverage.
 
 ## The anti-retrofit check
 
@@ -174,9 +171,9 @@ Never folded into the implementation commit.
 | "I made the test pass by fixing the fixture module, not the test" | The check is blind to that. It is the same violation with a different file extension. |
 | "It's red at the test commit, so no mutation is needed" | True for that test. Every green-throughout test in the same commit still owes one. |
 | "The suite came back green, so my new test passes" | Or it never ran. Confirm the count moved by the number of tests you added. |
-| "Both reviewers would just re-run the same mutation" | On retrofitted coverage that is the point of failure — the reviewer picks its own. |
+| "The writer reported its mutations, but I'll re-run them to be safe" | Not without a reason to suspect them. Read the evidence; mutate where it is missing, one-sided, or could not have reached its assertion, and then pick your own. |
 | "I'll commit now and note the run is pending" | The note is permanent and goes false the moment the run happens. Run first. |
-| "The reviewer mutates independently, so it'll be caught" | Review is the second half of the duty, not a substitute for the first. |
+| "The reviewer will mutate, so it'll be caught" | The reviewer mutates only where your evidence gives it reason to; with your evidence missing, nobody has done it. |
 
 ## Red flags — STOP
 
