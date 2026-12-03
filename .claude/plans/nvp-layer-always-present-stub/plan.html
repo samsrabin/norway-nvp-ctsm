@@ -92,6 +92,7 @@ button {
 .pill.done .icon, .icon.done { background: var(--done); }
 .pill.in-progress .icon, .icon.in-progress { border: 2px solid var(--in-progress); background: linear-gradient(90deg, var(--in-progress) 50%, transparent 50%); }
 .pill.todo .icon, .icon.todo { border: 2px solid var(--todo); }
+.pill.dropped .icon, .icon.dropped { border: 2px solid var(--todo); background: linear-gradient(135deg, transparent 40%, var(--todo) 40%, var(--todo) 60%, transparent 60%); }
 
 nav.toc ul { list-style: none; margin: 0; padding: 0; }
 nav.toc ul ul { padding-left: 16px; }
@@ -104,6 +105,7 @@ a.toc-link {
 a.toc-link:hover { background: var(--code-bg); }
 a.toc-link > .icon { align-self: start; margin-top: 6px; }
 nav.toc li.done > a.toc-link .toc-title { color: var(--ink-2); }
+nav.toc li.dropped > a.toc-link .toc-title, details.sec[data-status="dropped"] > summary .sec-title { color: var(--ink-2); text-decoration: line-through; }
 
 details.sec { background: var(--surface); border: 1px solid var(--hairline); border-radius: 8px; margin: 10px 0; }
 details.sec details.sec { margin: 10px 0; }

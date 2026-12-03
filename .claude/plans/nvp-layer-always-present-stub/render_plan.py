@@ -9,7 +9,9 @@ conda_env_render_plan.yml:
 Each plan/*.md file becomes one collapsible section. A task's status (done,
 in progress, or to do) is worked out from its ticked checkboxes, counting its
 own and those of the task files nested under it (task-NNx.md nests under
-task-NN.md, when that file exists).
+task-NN.md, when that file exists). A task whose first paragraph opens with
+"**Dropped" is dropped instead: so are the tasks nested under it, and none of
+their boxes count towards anything.
 Mentions of "Task N" in body text link to that task's section. The output is
 deterministic: no timestamps, and a fixed section order.
 """
@@ -50,8 +52,8 @@ REPO_TREE_URL = f"{REPO_URL}/tree/{REPO_BRANCH}/"
 PLAN_REPO_PATH = ".claude/plans/" + HERE.name
 SPEC_FILE = "spec.md"
 
-DONE, IN_PROGRESS, TODO = "done", "in-progress", "todo"
-STATUS_LABEL = {DONE: "Done", IN_PROGRESS: "In progress", TODO: "To do"}
+DONE, IN_PROGRESS, TODO, DROPPED = "done", "in-progress", "todo", "dropped"
+STATUS_LABEL = {DONE: "Done", IN_PROGRESS: "In progress", TODO: "To do", DROPPED: "Dropped"}
 
 
 def fail(msg):
@@ -167,9 +169,12 @@ class Section:
         self.env = {}
         self.ticked = 0
         self.total = 0
+        self.dropped = False
 
     def counts(self):
-        """(ticked, total) for this task: its own boxes plus all its children's."""
+        """(ticked, total) for this task: its own boxes plus all its children's, none if it is dropped."""
+        if self.dropped:
+            return 0, 0
         ticked, total = self.ticked, self.total
         for child in self.children:
             child_ticked, child_total = child.counts()
@@ -178,6 +183,8 @@ class Section:
         return ticked, total
 
     def status(self):
+        if self.dropped:
+            return DROPPED
         ticked, total = self.counts()
         if ticked == 0:
             return TODO
@@ -256,6 +263,31 @@ def count_boxes(tokens, path):
     return ticked, total
 
 
+# The paragraph that marks a task dropped: "**Dropped.** why", "**Dropped (who, when).** why".
+DROPPED_RE = re.compile(r"\*\*Dropped\b")
+
+
+def find_dropped_marker(tokens, path):
+    """Whether the paragraph right after the heading marks the task dropped.
+
+    The same marker anywhere else is refused rather than ignored, since a
+    task marked dropped in its second paragraph would otherwise still show,
+    and count, as live.
+    """
+    marked = False
+    for i, tok in enumerate(tokens):
+        if tok.type != "inline" or tokens[i - 1].type != "paragraph_open" or not DROPPED_RE.match(tok.content):
+            continue
+        if i != 4:
+            fail(
+                f"{path.name}:{tokens[i - 1].map[0] + 1}: a '**Dropped' paragraph marks a task dropped only as "
+                "the first paragraph after the file's heading. Move it there, or reword it so it does not open "
+                "with '**Dropped'."
+            )
+        marked = True
+    return marked
+
+
 def load_section(md, section, path):
     env = {"path": path}
     tokens = md.parse(path.read_text(encoding="utf-8"), env)
@@ -266,6 +298,10 @@ def load_section(md, section, path):
     section.title_text = "".join(t.content for t in inline if t.type in ("text", "code_inline"))
     section.title_html = md.renderer.renderInline(inline, md.options, env)
     section.ticked, section.total = count_boxes(tokens, path)
+    dropped = find_dropped_marker(tokens, path)
+    if dropped and not section.is_task:
+        fail(f"{path.name}: only a task can be marked dropped")
+    section.dropped = dropped
     # The body is everything after the first heading, which goes in the summary.
     section.tokens = tokens[3:]
     section.env = env
@@ -354,6 +390,9 @@ def collect_sections(md):
         number, letter = TASK_FILE_RE.fullmatch(task.name).groups()
         parent = by_name.get(f"task-{number}") if letter else None
         (parent.children if parent else top_tasks).append(task)
+        # A dropped task's sub-tasks go with it.
+        if parent and parent.dropped:
+            task.dropped = True
 
     # De-duplicate as GitHub's slugger does: bump the base slug's counter until
     # the suffixed id is unused, then reserve that id too.
@@ -400,7 +439,7 @@ def render_section(md, section):
         parts.append(pill(status))
     tag = f"h{section.level}"
     parts.append(f'<{tag} class="sec-title">{section.title_html}</{tag}>')
-    if section.is_task:
+    if section.is_task and status != DROPPED:
         parts.append(f'<span class="count">{ticked}/{total}</span>')
         parts.append(meter(ticked, total, "mini"))
     body = md.renderer.render(section.tokens, md.options, section.env)
@@ -430,9 +469,10 @@ def render_toc_entry(section):
     nested = ""
     if section.children:
         nested = "<ul>\n" + "".join(render_toc_entry(c) for c in section.children) + "</ul>\n"
+    count = "" if status == DROPPED else f'<span class="count">{ticked}/{total}</span>'
     return (
         f'<li class="{status}"><a class="toc-link" href="{href}">{status_icon(status)}{title}'
-        f'<span class="count">{ticked}/{total}</span></a>\n{nested}</li>\n'
+        f"{count}</a>\n{nested}</li>\n"
     )
 
 
@@ -524,6 +564,7 @@ button {
 .pill.done .icon, .icon.done { background: var(--done); }
 .pill.in-progress .icon, .icon.in-progress { border: 2px solid var(--in-progress); background: linear-gradient(90deg, var(--in-progress) 50%, transparent 50%); }
 .pill.todo .icon, .icon.todo { border: 2px solid var(--todo); }
+.pill.dropped .icon, .icon.dropped { border: 2px solid var(--todo); background: linear-gradient(135deg, transparent 40%, var(--todo) 40%, var(--todo) 60%, transparent 60%); }
 
 nav.toc ul { list-style: none; margin: 0; padding: 0; }
 nav.toc ul ul { padding-left: 16px; }
@@ -536,6 +577,7 @@ a.toc-link {
 a.toc-link:hover { background: var(--code-bg); }
 a.toc-link > .icon { align-self: start; margin-top: 6px; }
 nav.toc li.done > a.toc-link .toc-title { color: var(--ink-2); }
+nav.toc li.dropped > a.toc-link .toc-title, details.sec[data-status="dropped"] > summary .sec-title { color: var(--ink-2); text-decoration: line-through; }
 
 details.sec { background: var(--surface); border: 1px solid var(--hairline); border-radius: 8px; margin: 10px 0; }
 details.sec details.sec { margin: 10px 0; }
@@ -581,14 +623,16 @@ openHash();
 
 def render_page(md, front, top_tasks, tasks, back):
     title = front[0]
-    n = {s: sum(1 for t in tasks if t.status() == s) for s in (DONE, IN_PROGRESS, TODO)}
-    # Own boxes only, over every task file, so each box is counted once.
-    ticked = sum(t.ticked for t in tasks)
-    total = sum(t.total for t in tasks)
+    n = {s: sum(1 for t in tasks if t.status() == s) for s in (DONE, IN_PROGRESS, TODO, DROPPED)}
+    # Own boxes only, over every live task file, so each box is counted once.
+    ticked = sum(t.ticked for t in tasks if not t.dropped)
+    total = sum(t.total for t in tasks if not t.dropped)
     tally = (
         f'<strong>{n[DONE]}</strong> done · <strong>{n[IN_PROGRESS]}</strong> in progress · '
         f'<strong>{n[TODO]}</strong> to do'
     )
+    if n[DROPPED]:
+        tally += f' · <strong>{n[DROPPED]}</strong> dropped'
     sources_url = f"{REPO_TREE_URL}{PLAN_REPO_PATH}/{PLAN_DIR.name}"
     spec_url = f"{REPO_BLOB_URL}{PLAN_REPO_PATH}/{SPEC_FILE}"
     toc = "".join(render_toc_entry(s) for s in front + top_tasks + back)
