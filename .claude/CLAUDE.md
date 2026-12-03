@@ -4,28 +4,11 @@ These are project conventions, not stylistic preferences. Each exists because
 violating it has cost time, destroyed a measurement, or manufactured merge
 conflicts here.
 
-## The merge target governs
+## Check the tracker before raising a problem
 
-`hui-moss/permanent-nvp-layer` exists to be merged into `ctsm5.4.028_nvp`.
-Minimizing the conflict set with that branch is the governing constraint, so
-where a choice is neutral-to-bad for stock CTSM but matches the merge target,
-**match the merge target** — for design conventions and for submodule pointers
-alike. `ctsm5.4.028_nvp` pins `ccs_config` at `b6387972b` (fork
-`samsrabin/ccs_config_cesm`) and `cdeps` at `42f9a6b06`, in both `.gitmodules`
-and the gitlinks; this branch matches those deliberately, even though the
-`cdeps` bump rewrites the shared `CLM_USRDAT` 1PT stream into three split
-streams whose forcing-file pattern does not match the files on disk. The ALP2
-compset is `DATM%GSWP3v1` and is unaffected by that.
+Before raising anything that looks like an issue, check whether it is already tracked at `samsrabin/norway-nvp-ctsm`: open **and closed** issues, and open PRs. If it is, cite the number rather than re-raising it. If it is not, report it to the user; never open an issue yourself.
 
-Before proposing that we diverge from `ctsm5.4.028_nvp` on anything, check the
-worktree at `.worktrees/ctsm5.4.028_nvp` for what it does, and state the merge
-cost of diverging. "This would break a stock CTSM test" is a fact worth
-reporting, not a reason to diverge on its own.
-
-Add no `ExpectedTestFails.xml` entries in advance for a submodule bump. If an
-`aux_clm` or `fates` run produces unexpected failures, the submodule updates are
-the first thing to check; speculative expected-fail entries would only mask that
-signal.
+The repo is public, so the unauthenticated API works for reading even where `gh` is unavailable or not logged in: `curl -s 'https://api.github.com/repos/samsrabin/norway-nvp-ctsm/issues?state=all&per_page=100'` returns issues and PRs together. On Derecho, `gh` needs `module load gh` first, in the same shell command.
 
 ## No whitespace-only changes
 
@@ -68,11 +51,33 @@ baseline destroys the measurement with no way to recover it — and overlapping
 tasks make a review gate meaningless, because the reviewer can no longer tell
 which task produced what.
 
+**Finished means merged:** Task N is finished when its PR is merged into `norway-nvp-ctsm` main. The one exception is in "Task branches" below.
+
 Write plans so each task ends with an independently reviewable deliverable, and
 do not batch or interleave, even to save a dispatch. Where an ordering is
 load-bearing rather than merely conventional, say so *in the plan* and say what
 breaks if it is violated; a plan that only implies its ordering will get
 reordered by someone optimizing for parallelism.
+
+## Task branches
+
+`norway-nvp-ctsm` means `github.com/samsrabin/norway-nvp-ctsm` (the upstream) or the user's own fork of it. Remote names differ between clones, so find the right remote by its URL in `git remote -v`, not by its name.
+
+- **The plan is authoritative for a task's text.** Some tasks also have a GitHub issue carrying a copy of their plan text; where the two differ, the task's file under `.claude/plans/nvp-layer-always-present-stub/plan/` wins.
+- **One new branch per task, from the latest upstream `main`.** Fetch the upstream remote first so the base is current, then branch from its `main`, not from a local `main` that may be stale.
+- **The exception:** the upstream owner, `samsrabin`, may comment on the previous task's PR that the next task can start before that PR merges, naming the commit to start from (as on PR #11: "feel free to start a new branch from 0ad472d"). Then branch from the commit that comment names. A comment from anyone else does not count.
+- **Catching up after that predecessor merges.** If the branch has no PR yet, rebase it onto upstream `main`; if it was already pushed, push with `git push --force-with-lease`, which is the only force-push allowed. Once the branch has a PR, merge upstream `main` into it instead, and never rebase or force-push it.
+- **Branch names** are the task number zero-padded to two digits, plus any letter suffix the plan gives it, then a very brief summary: `05g-more-unit-tests-for-initsnowlayers`, `07-nvp-thermal-properties`.
+- **Push only to `norway-nvp-ctsm`**, upstream or the user's fork, and never to `main`. Never push to any other remote (ESCOMP, `huitang-earth`, `samsrabin/CTSM`, or anything else).
+
+## Starting a task means reading more than its file
+
+The plan is one file per section under `.claude/plans/nvp-layer-always-present-stub/plan/`, and a request to start or resume a task usually names only that task: its number, its file, its issue, or its branch. The task's file does not repeat what binds every task, so the orchestrating session, before the task's Step 0, also reads the files below. This list is the orchestrator's only: a subagent gets what "Subagent dispatch mechanics" gives it and reads nothing else from the plan, since `overview.md` and most of `execution-process.md` would tell it to do the orchestrator's work.
+
+- `overview.md`, `global-constraints.md`, and `execution-process.md`.
+- For a sub-task, its parent task's file (`task-05.md` for `task-05h.md`), which carries the interfaces, verification, and context its sub-tasks share.
+- `spec-10-coverage.md`, for the rows the task owns.
+- The sections of `spec.md` the task cites. The spec governs on any conflict.
 
 ## Each plan section covers its own task
 
@@ -129,8 +134,10 @@ project default. Where a plan's execution process does call for them (a fresh
 implementer per task, then reviewers):
 
 - An implementer receives only its own task's text as amended by that task's
-  review gate, the spec path, the harvest-worktree path, the checkout path, and
-  the plan's Global Constraints — never the whole plan, never the Self-Review
+  review gate (for a sub-task, with its parent task's text), the spec path, the
+  harvest-worktree path, the checkout path, the plan's Global Constraints, and
+  the Execution Process's step-5 commit rules and "Verification before every
+  commit" block — never the whole plan, never the Self-Review
   section. If the tree already carries orchestrator edits (the plan itself,
   `MERGE_NOTES.md`), tell the agent explicitly to leave those files alone.
 - **Name the skills the agent must invoke, in the dispatch itself.** A subagent

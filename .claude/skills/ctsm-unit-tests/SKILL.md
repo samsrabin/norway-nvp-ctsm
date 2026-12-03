@@ -250,6 +250,8 @@ init routine does. If you skip that init, the arrays stay unallocated and the mo
 matching cleanup routine fails trying to deallocate them. Check what actually allocates
 the state you depend on.
 
+The case you are most likely to hit: `SnowHydrologySetControlForTesting()` sets only scalar namelist values, while the per-layer snow thickness limits `dzmin`, `dzmax_l` and `dzmax_u` are allocated and filled inside `InitSnowLayers`. A test that reaches anything reading them must call `InitSnowLayers` first (a zero snow depth makes it a bare allocator) and call `SnowHydrologyClean()` in `tearDown`; neither routine checks allocation status, so skipping the cleanup makes the next test's `InitSnowLayers` fail on an already-allocated array.
+
 ## Running one test over several inputs
 
 When the same behaviour has to hold across several values of a module-level configuration
