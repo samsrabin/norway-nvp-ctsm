@@ -1,0 +1,404 @@
+module test_SnowHydrology_percolation
+
+  ! Tests of SnowHydrologyMod: UpdateState_SnowPercolation followed by
+  ! SumFlux_AddSnowPercolation, called in that order as SnowWater calls them.
+  !
+  ! UpdateState_SnowPercolation moves liquid down the snow pack: each snow layer loses
+  ! the percolation out of its own bottom and every layer below the top gains the
+  ! percolation out of the layer above. What happens to the water leaving the bottom of
+  ! the pack depends on what lies beneath it. SumFlux_AddSnowPercolation then books that
+  ! bottom outflow: it always adds it to qflx_snow_drain, so the snow balance closes,
+  ! and it sets qflx_rain_plus_snomelt, the water reaching the soil surface.
+  !
+  ! The bottom outflow has to end up in exactly one place:
+  ! - Moss present (NVP column, dz(c,0) > 0): it is deposited in the moss liquid,
+  !   h2osoi_liq(c,0), and left out of qflx_rain_plus_snomelt.
+  ! - Moss slot empty (NVP column, dz(c,0) = 0) or no moss slot at all (stock column):
+  !   nothing is stored at slot 0 on its behalf and it goes into qflx_rain_plus_snomelt,
+  !   which is how the pre-NVP code routes it.
+  ! The deposit and the exclusion are two halves of one routing decision, made in two
+  ! different routines. Doing either without the other either counts the water twice or
+  ! loses it, so each NVP test asserts their sum before it asserts where the water went.
+  !
+  ! Terms used below:
+  ! - A "slot" is one index (vertical level) of the column arrays in -nlevsno+1 .. 0,
+  !   whether or not a snow layer occupies it.
+  ! - The "pack" is the run of slots that do hold snow (jtop .. jbot; short for
+  !   col%get_jtop_snow(c) .. col%get_jbot_snow(c)).
+  ! - "snl" is col%snl, which is NEGATIVE the number of snow layers.
+  ! - "perc" is qflx_snow_percolation: perc(c,j) is the flux out of the bottom of slot j.
+  !
+  ! On an NVP column (jbot_sno == -1) the pack is snl .. -1 and slot 0 is the "moss slot",
+  ! which is not snow; on a stock column (jbot_sno == 0) the pack is snl+1 .. 0 and index
+  ! 0 is ordinary bottom snow.
+  !
+  ! The three tests share every input value and differ only in jbot_sno and dz(c,0):
+  ! - percolation_mossPresent_routedIntoMoss_nvp:   jbot_sno = -1, dz(c,0) = dz_moss
+  ! - percolation_mossEmpty_routedToSoil_nvp:       jbot_sno = -1, dz(c,0) = 0
+  ! - percolation_bottomSnowOnSoil_routedToSoil_stock: jbot_sno = 0, dz(c,0) = dz_moss
+  ! The first two differ only in whether the moss has thickness; the first and third
+  ! only in whether slot 0 is moss or bottom snow.
+
+  use funit
+  use SnowHydrologyMod, only : UpdateState_SnowPercolation, SumFlux_AddSnowPercolation
+  use shr_kind_mod, only : r8 => shr_kind_r8
+  use unittestSubgridMod
+  use unittestSimpleSubgridSetupsMod, only : setup_single_veg_patch
+  use unittestFilterBuilderMod, only : filter_from_range, filter_empty
+  use ColumnType, only : col
+  use clm_varpar, only : nlevsno
+
+  implicit none
+
+  @TestCase
+  type, extends(TestCase) :: TestPercolation
+     integer :: num_snowc
+     integer, allocatable :: filter_snowc(:)       ! [1:num_snowc]
+     integer :: num_nosnowc
+     integer, allocatable :: filter_nosnowc(:)     ! [1:num_nosnowc], always empty here
+     real(r8), allocatable :: perc(:,:)            ! [begc:endc, -nlevsno+1:0]
+     real(r8), allocatable :: liq_before(:,:)      ! [begc:endc, -nlevsno+1:0]
+     real(r8), allocatable :: liq(:,:)             ! [begc:endc, -nlevsno+1:0]
+     real(r8), allocatable :: frac_sno_eff(:)      ! [begc:endc]
+     real(r8), allocatable :: liq_grnd(:)          ! [begc:endc]
+     real(r8), allocatable :: snomelt(:)           ! [begc:endc]
+     real(r8), allocatable :: snow_drain(:)        ! [begc:endc]
+     real(r8), allocatable :: rain_plus_snomelt(:) ! [begc:endc]
+   contains
+     procedure :: setUp
+     procedure :: tearDown
+     procedure :: setupAndRun
+     procedure :: assertPack
+  end type TestPercolation
+
+  integer, parameter :: my_nlevsno = 5
+
+  real(r8), parameter :: tol = 1.e-12_r8
+
+  real(r8), parameter :: dtime = 1800._r8
+
+  ! Three snow layers on either kind of column: the pack is -3..-1 on an NVP column and
+  ! -2..0 on a stock one. Three, so the pack has a top layer, a bottom layer and one
+  ! layer that is neither; and fewer than the column can hold, so there is at least one
+  ! free slot above the pack that must stay untouched.
+  integer, parameter :: snl = -3
+
+  ! The moss slot, which on a stock column is bottom snow instead.
+  integer, parameter :: j_slot0 = 0
+
+  ! A moss thickness. Any positive value makes the moss present; the routines under test
+  ! read it only to decide that. On the stock column the same value is simply the
+  ! bottom snow layer's thickness, so that a presence test reading dz(c,0) without first
+  ! checking that the moss slot exists would see a positive thickness and be caught.
+  real(r8), parameter :: dz_moss = 0.02_r8
+
+  ! Per-slot markers (see slot_value). With nlevsno = 5 the percolation markers are, in
+  ! mm H2O/s,
+  !   slot:  -4      -3      -2      -1      0
+  !   perc:  2.e-4   3.e-4   4.e-4   5.e-4   6.e-4
+  ! and the liquid markers, in kg/m2, are 20, 30, 40, 50 and 60. Every slot gets a
+  ! nonzero percolation, including the free slot above the pack and slot 0 below an NVP
+  ! pack, neither of which a correct routine reads: a routine that wrongly adds perc
+  ! from above the pack or subtracts perc out of slot 0 changes a number the test
+  ! checks. The moss liquid marker is nonzero even where the moss is empty, which is
+  ! deliberately unphysical: it makes any write to the empty slot visible, and no
+  ! routine under test reads it.
+  real(r8), parameter :: perc_scale = 1.e-4_r8
+  real(r8), parameter :: liq_scale = 10._r8
+
+  ! The other inputs to SumFlux_AddSnowPercolation. None of them lies on the 1.e-4 grid
+  ! the percolation markers use, so no flux can be mistaken for another.
+  ! - frac_sno_eff is not 0 or 1, so the (1 - frac_sno_eff) * qflx_liq_grnd term is
+  !   neither the whole of qflx_liq_grnd nor zero.
+  ! - snow_drain_before is nonzero, so overwriting qflx_snow_drain rather than adding
+  !   to it is visible.
+  ! - snomelt is used only on no-snow columns, and there are none; it is set to a
+  !   marker anyway so that nothing reads an unset value.
+  real(r8), parameter :: frac_sno_eff_val = 0.75_r8
+  real(r8), parameter :: liq_grnd_val = 8.5e-5_r8
+  real(r8), parameter :: snow_drain_before = 1.7e-5_r8
+  real(r8), parameter :: snomelt_val = 2.9e-5_r8
+
+contains
+
+  pure function slot_value(j, scale) result(val)
+    ! Per-slot marker value: scale*2 in the topmost slot rising to scale*(nlevsno+1) in
+    ! slot 0, so it is distinct and nonzero for every j in -nlevsno+1 .. 0.
+    integer, intent(in) :: j
+    real(r8), intent(in) :: scale
+    real(r8) :: val
+
+    val = scale * real(j + nlevsno + 1, r8)
+  end function slot_value
+
+  subroutine setUp(this)
+    ! The routines under test take their water arrays as arguments, so no water factory
+    ! is needed; nlevsno only has to agree with the bounds of the local arrays.
+    class(TestPercolation), intent(inout) :: this
+
+    nlevsno = my_nlevsno
+  end subroutine setUp
+
+  subroutine tearDown(this)
+    ! Each test builds its own subgrid and arrays, so each one has to be torn down.
+    class(TestPercolation), intent(inout) :: this
+
+    if (allocated(this%filter_snowc)) deallocate(this%filter_snowc)
+    if (allocated(this%filter_nosnowc)) deallocate(this%filter_nosnowc)
+    if (allocated(this%perc)) deallocate(this%perc)
+    if (allocated(this%liq_before)) deallocate(this%liq_before)
+    if (allocated(this%liq)) deallocate(this%liq)
+    if (allocated(this%frac_sno_eff)) deallocate(this%frac_sno_eff)
+    if (allocated(this%liq_grnd)) deallocate(this%liq_grnd)
+    if (allocated(this%snomelt)) deallocate(this%snomelt)
+    if (allocated(this%snow_drain)) deallocate(this%snow_drain)
+    if (allocated(this%rain_plus_snomelt)) deallocate(this%rain_plus_snomelt)
+    call unittest_subgrid_teardown()
+  end subroutine tearDown
+
+  subroutine setupAndRun(this, jbot_sno, dz_slot0)
+    ! Build the single snow-covered column every test works on, fill the inputs with
+    ! the markers above, then call UpdateState_SnowPercolation and
+    ! SumFlux_AddSnowPercolation in the order SnowWater calls them. The bottom outflow
+    ! handed to SumFlux_AddSnowPercolation is perc at the pack's bottom slot, jbot_sno.
+    ! jbot_sno = -1 makes an NVP column and 0 a stock one; dz_slot0 is col%dz(c,0).
+    ! Nothing else differs between the tests.
+    class(TestPercolation), intent(inout) :: this
+    integer, intent(in) :: jbot_sno
+    real(r8), intent(in) :: dz_slot0
+
+    integer :: begc, endc, c, j
+
+    call setup_single_veg_patch(pft_type = 1)
+    begc = bounds%begc
+    endc = bounds%endc
+    call filter_from_range(begc, endc, this%num_snowc, this%filter_snowc)
+    call filter_empty(this%num_nosnowc, this%filter_nosnowc)
+
+    col%snl(begc:endc) = snl
+    col%jbot_sno(begc:endc) = jbot_sno
+    col%dz(begc:endc, j_slot0) = dz_slot0
+
+    allocate(this%perc(begc:endc, -nlevsno+1:0))
+    allocate(this%liq_before(begc:endc, -nlevsno+1:0))
+    allocate(this%liq(begc:endc, -nlevsno+1:0))
+    do c = begc, endc
+       do j = -nlevsno+1, 0
+          this%perc(c,j) = slot_value(j, perc_scale)
+          this%liq_before(c,j) = slot_value(j, liq_scale)
+       end do
+    end do
+    this%liq(:,:) = this%liq_before(:,:)
+
+    allocate(this%frac_sno_eff(begc:endc))
+    allocate(this%liq_grnd(begc:endc))
+    allocate(this%snomelt(begc:endc))
+    allocate(this%snow_drain(begc:endc))
+    allocate(this%rain_plus_snomelt(begc:endc))
+    this%frac_sno_eff(:) = frac_sno_eff_val
+    this%liq_grnd(:) = liq_grnd_val
+    this%snomelt(:) = snomelt_val
+    this%snow_drain(:) = snow_drain_before
+    ! SumFlux_AddSnowPercolation sets this rather than adding to it; start it at a value
+    ! no correct answer can equal, so that a column it skipped is visible.
+    this%rain_plus_snomelt(:) = -1._r8
+
+    call UpdateState_SnowPercolation(bounds, this%num_snowc, this%filter_snowc, &
+         dtime                 = dtime, &
+         snl                   = col%snl(begc:endc), &
+         qflx_snow_percolation = this%perc(begc:endc,:), &
+         h2osoi_liq            = this%liq(begc:endc,:))
+
+    call SumFlux_AddSnowPercolation(bounds, &
+         this%num_snowc, this%filter_snowc, this%num_nosnowc, this%filter_nosnowc, &
+         frac_sno_eff                 = this%frac_sno_eff(begc:endc), &
+         qflx_snow_percolation_bottom = this%perc(begc:endc, jbot_sno), &
+         qflx_liq_grnd                = this%liq_grnd(begc:endc), &
+         qflx_snomelt                 = this%snomelt(begc:endc), &
+         qflx_snow_drain              = this%snow_drain(begc:endc), &
+         qflx_rain_plus_snomelt       = this%rain_plus_snomelt(begc:endc))
+  end subroutine setupAndRun
+
+  subroutine assertPack(this, jtop, jbot)
+    ! Assert the liquid in every slot from the top of the column down to the pack's
+    ! bottom slot jbot: slots above the pack keep what they came in with; the top snow
+    ! layer jtop only loses its own outflow; every layer below it also gains the outflow
+    ! of the layer above. Slot 0 on an NVP column is below the pack and is not checked
+    ! here.
+    class(TestPercolation), intent(in) :: this
+    integer, intent(in) :: jtop
+    integer, intent(in) :: jbot
+
+    integer :: c, j
+    real(r8) :: expected
+    character(len=64) :: msg
+
+    c = bounds%begc
+    do j = -nlevsno+1, jbot
+       if (j < jtop) then
+          expected = this%liq_before(c,j)
+       else if (j == jtop) then
+          expected = this%liq_before(c,j) - this%perc(c,j) * dtime
+       else
+          expected = this%liq_before(c,j) + this%perc(c,j-1) * dtime - this%perc(c,j) * dtime
+       end if
+       write(msg, '(a,i0)') 'h2osoi_liq in slot ', j
+       @assertEqual(expected, this%liq(c,j), tolerance=tol, message=trim(msg))
+    end do
+  end subroutine assertPack
+
+  @Test
+  subroutine percolation_mossPresent_routedIntoMoss_nvp(this)
+    ! Where the moss has thickness, the water percolating out of the bottom snow layer
+    ! must land in the moss liquid and nowhere else: booked as snow drainage, and kept
+    ! out of the water reaching the soil surface so it is not counted twice.
+    !
+    ! An NVP column with snl = -3, so the pack is -3..-1 and slot 0 is moss with
+    ! dz(c,0) = dz_moss > 0. The bottom outflow is perc(c,-1) = 5.e-4 mm/s.
+    !
+    ! The first assertion is the closure: what the moss gained plus the bottom outflow's
+    ! share of qflx_rain_plus_snomelt must be exactly the bottom outflow. It fails if the
+    ! deposit is made without the exclusion (counted twice) or the exclusion without the
+    ! deposit (lost), whichever routine is at fault. The assertions after it pin where
+    ! the water went: moss liquid up by perc(c,-1)*dtime, qflx_rain_plus_snomelt reduced
+    ! to (1 - frac_sno_eff) * qflx_liq_grnd. Then the pack: -4 untouched, -3 loses its
+    ! own outflow, -2 and -1 also gain the outflow from above.
+    !
+    ! Complementary to percolation_mossEmpty_routedToSoil_nvp, which differs only in
+    ! dz(c,0) = 0, and to percolation_bottomSnowOnSoil_routedToSoil_stock, which differs
+    ! only in jbot_sno = 0.
+
+    class(TestPercolation), intent(inout) :: this
+
+    ! jtop = snl+1+jbot_sno, and jbot_sno is -1 on an NVP column, so the pack's top slot
+    ! is snl itself and its bottom slot is -1, leaving the moss at slot 0 below it.
+    integer, parameter :: jtop = snl
+    integer, parameter :: jbot = -1
+    integer :: c
+    real(r8) :: perc_bottom, moss_gain_rate, soil_share, soil_other
+
+    call this%setupAndRun(jbot_sno = jbot, dz_slot0 = dz_moss)
+    c = bounds%begc
+
+    ! Make sure we defined jtop correctly. No mutation in the routines under test can
+    ! make this fail.
+    @assertEqual(jtop, col%get_jtop_snow(c))
+
+    perc_bottom = this%perc(c, jbot)
+    moss_gain_rate = (this%liq(c, j_slot0) - this%liq_before(c, j_slot0)) / dtime
+    soil_other = (1._r8 - frac_sno_eff_val) * liq_grnd_val
+    soil_share = this%rain_plus_snomelt(c) - soil_other
+
+    ! The bottom outflow arrives exactly once, between the moss and the soil surface
+    @assertEqual(perc_bottom, moss_gain_rate + soil_share, tolerance=tol)
+    ! The snow pack loses the bottom outflow whichever way it goes
+    @assertEqual(snow_drain_before + perc_bottom, this%snow_drain(c), tolerance=tol)
+    ! The moss received it
+    @assertEqual(this%liq_before(c, j_slot0) + perc_bottom * dtime, this%liq(c, j_slot0), tolerance=tol)
+    ! So the soil surface did not
+    @assertEqual(soil_other, this%rain_plus_snomelt(c), tolerance=tol)
+
+    call this%assertPack(jtop, jbot)
+  end subroutine percolation_mossPresent_routedIntoMoss_nvp
+
+  @Test
+  subroutine percolation_mossEmpty_routedToSoil_nvp(this)
+    ! Where the moss slot exists but holds no moss, the water percolating out of the
+    ! bottom snow layer must pass straight through to the soil surface as it does
+    ! without the slot, with nothing stored in the empty slot.
+    !
+    ! An NVP column with snl = -3, so the pack is -3..-1 and slot 0 is the moss slot,
+    ! here with dz(c,0) = 0. The bottom outflow is perc(c,-1) = 5.e-4 mm/s.
+    !
+    ! The first assertion is the same closure as in the moss-present test: neither
+    ! counted twice nor lost. It fails if either half of the moss routing runs on its
+    ! own here. The assertions after it pin the pre-NVP routing: moss liquid unchanged,
+    ! qflx_rain_plus_snomelt = perc(c,-1) + (1 - frac_sno_eff) * qflx_liq_grnd. Those
+    ! two fail if both halves run here together, which the closure alone cannot see.
+    ! Then the pack, exactly as in the moss-present test.
+    !
+    ! Complementary to percolation_mossPresent_routedIntoMoss_nvp, which differs only in
+    ! dz(c,0) = dz_moss.
+
+    class(TestPercolation), intent(inout) :: this
+
+    ! jtop = snl+1+jbot_sno, and jbot_sno is -1 on an NVP column, so the pack's top slot
+    ! is snl itself and its bottom slot is -1, leaving the moss slot at 0 below it.
+    integer, parameter :: jtop = snl
+    integer, parameter :: jbot = -1
+    integer :: c
+    real(r8) :: perc_bottom, moss_gain_rate, soil_share, soil_other
+
+    call this%setupAndRun(jbot_sno = jbot, dz_slot0 = 0._r8)
+    c = bounds%begc
+
+    ! Make sure we defined jtop correctly. No mutation in the routines under test can
+    ! make this fail.
+    @assertEqual(jtop, col%get_jtop_snow(c))
+
+    perc_bottom = this%perc(c, jbot)
+    moss_gain_rate = (this%liq(c, j_slot0) - this%liq_before(c, j_slot0)) / dtime
+    soil_other = (1._r8 - frac_sno_eff_val) * liq_grnd_val
+    soil_share = this%rain_plus_snomelt(c) - soil_other
+
+    ! The bottom outflow arrives exactly once, between the moss and the soil surface
+    @assertEqual(perc_bottom, moss_gain_rate + soil_share, tolerance=tol)
+    ! The snow pack loses the bottom outflow whichever way it goes
+    @assertEqual(snow_drain_before + perc_bottom, this%snow_drain(c), tolerance=tol)
+    ! The empty moss slot received nothing
+    @assertEqual(this%liq_before(c, j_slot0), this%liq(c, j_slot0), tolerance=tol)
+    ! So the soil surface received it all
+    @assertEqual(perc_bottom + soil_other, this%rain_plus_snomelt(c), tolerance=tol)
+
+    call this%assertPack(jtop, jbot)
+  end subroutine percolation_mossEmpty_routedToSoil_nvp
+
+  @Test
+  subroutine percolation_bottomSnowOnSoil_routedToSoil_stock(this)
+    ! On a stock column, whose bottom snow layer rests on the soil, the water
+    ! percolating out of the bottom of the pack must go to the soil surface and the
+    ! pack must be updated as the pre-NVP code updates it, slot 0 included.
+    !
+    ! A stock column with snl = -3, so the pack is -2..0 and slot 0 is bottom snow, with
+    ! dz(c,0) = dz_moss as its thickness. The bottom outflow is perc(c,0) = 6.e-4 mm/s.
+    !
+    ! There is no moss here, so there is no closure to assert: slot 0 is a snow layer
+    ! that loses its own outflow like any other. Expected: qflx_snow_drain up by
+    ! perc(c,0); qflx_rain_plus_snomelt = perc(c,0) + (1 - frac_sno_eff) *
+    ! qflx_liq_grnd; -4 and -3 untouched; -2 loses its own outflow; -1 and 0 also gain
+    ! the outflow from above.
+    !
+    ! Complementary to percolation_mossPresent_routedIntoMoss_nvp, which differs only in
+    ! jbot_sno = -1. dz(c,0) is the same positive value in both, so this test also
+    ! fails if the moss routing is keyed on dz(c,0) alone without checking that the
+    ! moss slot exists.
+
+    class(TestPercolation), intent(inout) :: this
+
+    ! jtop = snl+1+jbot_sno, and jbot_sno is 0 on a stock column, so the pack's top slot
+    ! is snl+1 -- one lower than the same snl gives on an NVP column -- and its bottom
+    ! slot is 0.
+    integer, parameter :: jtop = snl + 1
+    integer, parameter :: jbot = j_slot0
+    integer :: c
+    real(r8) :: perc_bottom, soil_other
+
+    call this%setupAndRun(jbot_sno = jbot, dz_slot0 = dz_moss)
+    c = bounds%begc
+
+    ! Make sure we defined jtop correctly. No mutation in the routines under test can
+    ! make this fail.
+    @assertEqual(jtop, col%get_jtop_snow(c))
+
+    perc_bottom = this%perc(c, jbot)
+    soil_other = (1._r8 - frac_sno_eff_val) * liq_grnd_val
+
+    ! The snow pack loses the bottom outflow
+    @assertEqual(snow_drain_before + perc_bottom, this%snow_drain(c), tolerance=tol)
+    ! And the soil surface receives it
+    @assertEqual(perc_bottom + soil_other, this%rain_plus_snomelt(c), tolerance=tol)
+
+    call this%assertPack(jtop, jbot)
+  end subroutine percolation_bottomSnowOnSoil_routedToSoil_stock
+
+end module test_SnowHydrology_percolation

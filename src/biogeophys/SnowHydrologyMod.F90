@@ -69,6 +69,8 @@ module SnowHydrologyMod
   public :: SnowCappingExcess          ! Determine the excess snow that needs to be capped
   public :: SnowHydrologySetControlForTesting ! Set some of the control settings
   public :: PostPercolation_AdjustLayerThicknesses ! Adjust layer thickness for any water+ice content changes after percolation through the snow pack
+  public :: UpdateState_SnowPercolation ! Update h2osoi_liq for snow percolation, for bulk or one tracer
+  public :: SumFlux_AddSnowPercolation ! Calculate summed fluxes accounting for qflx_snow_percolation and similar fluxes
 
   type, private :: params_type
       real(r8) :: wimp                  ! Water impremeable if porosity less than wimp (unitless)
@@ -105,10 +107,8 @@ module SnowHydrologyMod
   private :: UpdateState_TopLayerFluxes ! Update top layer of snow pack with various fluxes into and out of the top layer
   private :: BulkFlux_SnowPercolation ! Calculate liquid percolation through the snow pack, for bulk water
   private :: TracerFlux_SnowPercolation ! Calculate liquid percolation through the snow pack, for one tracer
-  private :: UpdateState_SnowPercolation ! Update h2osoi_liq for snow percolation, for bulk or one tracer
   private :: CalcAndApplyAerosolFluxes ! Calculate and apply fluxes of aerosols through the snow pack
   private :: BulkDiag_SnowWaterAccumulatedSnow ! Update int_snow, and reset accumulated snow when no snow present
-  private :: SumFlux_AddSnowPercolation ! Calculate summed fluxes accounting for qflx_snow_percolation and similar fluxes
   private :: InitFlux_SnowCapping ! Initialize snow capping fluxes to 0
   private :: BulkFlux_SnowCappingFluxes ! Calculate snow capping fluxes and related terms for bulk water
   private :: TracerFlux_SnowCappingFluxes ! Calculate snow capping fluxes and related terms for one tracer
