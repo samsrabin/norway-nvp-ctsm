@@ -3785,11 +3785,13 @@ contains
 
 
          ! Adjust the grnd_ch4_cond to keep it positive, and add the snow resistance & pond resistance
-         ! A real snow loop, unlike the j = 0,nlevsoi loops above: these bounds, the
-         ! j >= snl(c)+1 guard and the j == 0 test below all address snow slots, so
-         ! all three need the NVP transformation. Left stock for now, so on an NVP
-         ! column this counts the moss layer as snow, misses the top snow layer, and
-         ! divides by dz(c,0) at the icefrac line below.
+         ! A real snow loop, unlike the j = 0,nlevsoi loops above, but only its snow
+         ! resistance guard addresses snow slots: it covers the pack alone, so the NVP
+         ! slot is never entered and its dz(c,0) never divides. The loop bounds stay
+         ! -nlevsno+1 .. 0, because the j == -nlevsno+1 and j == 0 tests mark the first
+         ! and last pass; the j == 0 block adds pond resistance from snl(c) == 0, soil
+         ! layer 1 and h2osfc only, so stopping the loop at get_jbot_snow(c) would drop
+         ! it on NVP columns.
          do j = -nlevsno + 1,0
             do fc = 1, num_methc
                c = filter_methc (fc)
@@ -3801,7 +3803,7 @@ contains
                end if
 
                ! Add snow resistance
-               if (j >= snl(c) + 1) then
+               if (j >= col%get_jtop_snow(c) .and. j <= col%get_jbot_snow(c)) then
                   t_soisno_c = t_soisno(c,j) - tfrz
                   icefrac = h2osoi_ice(c,j)/denice/dz(c,j)
                   waterfrac = h2osoi_liq(c,j)/denh2o/dz(c,j)

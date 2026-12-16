@@ -570,7 +570,12 @@ contains
             ! layer mass of snow:
             snowmass = h2osoi_ice(c,j) + h2osoi_liq(c,j)
 
-            if (j >= snl(c)+1) then
+            ! Snow layers only: the NVP slot below the pack takes the empty-layer
+            ! branch, which also keeps its snowmass out of the divisions below. Both
+            ! bounds come from get_jtop_snow/get_jbot_snow: snl(c)+1 is one slot below
+            ! the top snow layer on an NVP column under honest snl, so using it as the
+            ! top bound would zero the top layer's aerosols and grain radius.
+            if (j >= col%get_jtop_snow(c) .and. j <= col%get_jbot_snow(c)) then
 
                mss_bctot(c,j)     = mss_bcpho(c,j) + mss_bcphi(c,j)
                mss_bc_col(c)      = mss_bc_col(c)  + mss_bctot(c,j)
@@ -618,10 +623,10 @@ contains
          enddo
 
          ! top-layer diagnostics
-         h2osno_top(c)  = h2osoi_ice(c,snl(c)+1) + h2osoi_liq(c,snl(c)+1) !TODO MV - is this correct to be placed here???
-         mss_bc_top(c)  = mss_bctot(c,snl(c)+1)
-         mss_oc_top(c)  = mss_octot(c,snl(c)+1)
-         mss_dst_top(c) = mss_dsttot(c,snl(c)+1)
+         h2osno_top(c)  = h2osoi_ice(c,col%get_jtop_snow(c)) + h2osoi_liq(c,col%get_jtop_snow(c)) !TODO MV - is this correct to be placed here???
+         mss_bc_top(c)  = mss_bctot(c,col%get_jtop_snow(c))
+         mss_oc_top(c)  = mss_octot(c,col%get_jtop_snow(c))
+         mss_dst_top(c) = mss_dsttot(c,col%get_jtop_snow(c))
       enddo
 
       ! Zero mass variables in columns without snow
@@ -785,15 +790,15 @@ contains
 
       do fc = 1, num_snowc
          c = filter_snowc(fc)
-         mss_bcphi(c,snl(c)+1) = mss_bcphi(c,snl(c)+1) + (flx_bc_dep_phi(c)*dtime)
-         mss_bcpho(c,snl(c)+1) = mss_bcpho(c,snl(c)+1) + (flx_bc_dep_pho(c)*dtime)
-         mss_ocphi(c,snl(c)+1) = mss_ocphi(c,snl(c)+1) + (flx_oc_dep_phi(c)*dtime)
-         mss_ocpho(c,snl(c)+1) = mss_ocpho(c,snl(c)+1) + (flx_oc_dep_pho(c)*dtime)
+         mss_bcphi(c,col%get_jtop_snow(c)) = mss_bcphi(c,col%get_jtop_snow(c)) + (flx_bc_dep_phi(c)*dtime)
+         mss_bcpho(c,col%get_jtop_snow(c)) = mss_bcpho(c,col%get_jtop_snow(c)) + (flx_bc_dep_pho(c)*dtime)
+         mss_ocphi(c,col%get_jtop_snow(c)) = mss_ocphi(c,col%get_jtop_snow(c)) + (flx_oc_dep_phi(c)*dtime)
+         mss_ocpho(c,col%get_jtop_snow(c)) = mss_ocpho(c,col%get_jtop_snow(c)) + (flx_oc_dep_pho(c)*dtime)
 
-         mss_dst1(c,snl(c)+1) = mss_dst1(c,snl(c)+1) + (flx_dst_dep_dry1(c) + flx_dst_dep_wet1(c))*dtime
-         mss_dst2(c,snl(c)+1) = mss_dst2(c,snl(c)+1) + (flx_dst_dep_dry2(c) + flx_dst_dep_wet2(c))*dtime
-         mss_dst3(c,snl(c)+1) = mss_dst3(c,snl(c)+1) + (flx_dst_dep_dry3(c) + flx_dst_dep_wet3(c))*dtime
-         mss_dst4(c,snl(c)+1) = mss_dst4(c,snl(c)+1) + (flx_dst_dep_dry4(c) + flx_dst_dep_wet4(c))*dtime
+         mss_dst1(c,col%get_jtop_snow(c)) = mss_dst1(c,col%get_jtop_snow(c)) + (flx_dst_dep_dry1(c) + flx_dst_dep_wet1(c))*dtime
+         mss_dst2(c,col%get_jtop_snow(c)) = mss_dst2(c,col%get_jtop_snow(c)) + (flx_dst_dep_dry2(c) + flx_dst_dep_wet2(c))*dtime
+         mss_dst3(c,col%get_jtop_snow(c)) = mss_dst3(c,col%get_jtop_snow(c)) + (flx_dst_dep_dry3(c) + flx_dst_dep_wet3(c))*dtime
+         mss_dst4(c,col%get_jtop_snow(c)) = mss_dst4(c,col%get_jtop_snow(c)) + (flx_dst_dep_dry4(c) + flx_dst_dep_wet4(c))*dtime
       end do
 
     end associate

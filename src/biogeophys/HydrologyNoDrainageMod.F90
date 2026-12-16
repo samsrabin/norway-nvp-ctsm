@@ -701,7 +701,7 @@ contains
       ! top-layer diagnostics
       do fc = 1, num_snowc
          c = filter_snowc(fc)
-         h2osno_top(c)  = h2osoi_ice(c,snl(c)+1) + h2osoi_liq(c,snl(c)+1)
+         h2osno_top(c)  = h2osoi_ice(c,col%get_jtop_snow(c)) + h2osoi_liq(c,col%get_jtop_snow(c))
       enddo
 
       ! Zero variables in columns without snow

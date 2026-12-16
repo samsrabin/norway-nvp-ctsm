@@ -1517,6 +1517,7 @@ contains
     integer :: snl_top                      ! top snow layer index [idx]
     integer :: snl_btm                      ! bottom snow layer index [idx]
     integer :: i                            ! layer index [idx]
+    integer :: jbelow                       ! level below layer i used in its temperature gradient [idx]
     integer :: c_idx                        ! column index [idx]
     integer :: fc                           ! snow column filter index [idx]
     integer :: T_idx                        ! snow aging lookup table temperature index [idx]
@@ -1573,8 +1574,10 @@ contains
       do fc = 1, num_snowc
          c_idx = filter_snowc(fc)
 
-         snl_btm = 0
-         snl_top = snl(c_idx) + 1
+         ! The snow pack only. With snl_btm = 0 the window would take in the NVP slot,
+         ! and cdz(0) divides below even where dz(c_idx,0) = 0.
+         snl_btm = col%get_jbot_snow(c_idx)
+         snl_top = col%get_jtop_snow(c_idx)
 
          cdz(snl_top:snl_btm)=frac_sno(c_idx)*dz(c_idx,snl_top:snl_btm)
 
@@ -1585,20 +1588,29 @@ contains
             !
             h2osno_lyr = h2osoi_liq(c_idx,i) + h2osoi_ice(c_idx,i)
 
+            ! The level below layer i. Under the bottom snow layer of an NVP column
+            ! whose NVP level is empty that is soil level 1, as without the NVP slot:
+            ! the empty level's t_soisno is not kept current, and with dz = 0 the mix
+            ! below would reduce to it.
+            jbelow = i+1
+            if (i == snl_btm .and. col%nvp_is_empty(c_idx)) then
+               jbelow = 1
+            end if
+
             ! temperature gradient
             if (i == snl_top) then 
                ! top layer
                t_snotop = t_soisno(c_idx,snl_top)
-               t_snobtm = (t_soisno(c_idx,i+1)*dz(c_idx,i) &
-                    + t_soisno(c_idx,i)*dz(c_idx,i+1)) &
-                    / (dz(c_idx,i)+dz(c_idx,i+1))
+               t_snobtm = (t_soisno(c_idx,jbelow)*dz(c_idx,i) &
+                    + t_soisno(c_idx,i)*dz(c_idx,jbelow)) &
+                    / (dz(c_idx,i)+dz(c_idx,jbelow))
             else
                t_snotop = (t_soisno(c_idx,i-1)*dz(c_idx,i) &
                     + t_soisno(c_idx,i)*dz(c_idx,i-1)) &
                     / (dz(c_idx,i)+dz(c_idx,i-1))
-               t_snobtm = (t_soisno(c_idx,i+1)*dz(c_idx,i) &
-                    + t_soisno(c_idx,i)*dz(c_idx,i+1)) &
-                    / (dz(c_idx,i)+dz(c_idx,i+1))
+               t_snobtm = (t_soisno(c_idx,jbelow)*dz(c_idx,i) &
+                    + t_soisno(c_idx,i)*dz(c_idx,jbelow)) &
+                    / (dz(c_idx,i)+dz(c_idx,jbelow))
             endif
 
             dTdz(c_idx,i) = abs((t_snotop - t_snobtm) / cdz(i))
@@ -1711,6 +1723,14 @@ contains
             endif
 
          enddo
+
+         ! TEMPORARY, remove in Task 12. SNICAR_RT still reads snw_rds over
+         ! snl+1 .. 0, which on an NVP column includes the NVP slot, and endruns on a
+         ! radius outside its table; AerosolMasses zeroes snw_rds there because it is
+         ! not snow. Give the slot an in-table radius until SNICAR_RT is re-windowed.
+         if (col%nvp_layer_exists(c_idx)) then
+            snw_rds(c_idx,0) = params_inst%snw_rds_min
+         end if
       enddo
 
       ! Special case: snow on ground, but not enough to have defined a snow layer:
@@ -1718,7 +1738,7 @@ contains
       do fc = 1, num_nosnowc
          c_idx = filter_nosnowc(fc)
          if (h2osno_no_layers(c_idx) > 0._r8) then
-            snw_rds(c_idx,0) = params_inst%snw_rds_min
+            snw_rds(c_idx,col%get_jbot_snow(c_idx)) = params_inst%snw_rds_min
          endif
       enddo
 

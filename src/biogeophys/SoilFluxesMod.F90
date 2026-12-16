@@ -210,7 +210,15 @@ contains
          p = filter_nolakep(fp)
          c = patch%column(p)
          l = patch%landunit(p)
-         j = col%snl(c)+1
+         ! The top snow layer under snow, soil layer 1 otherwise. This must be the
+         ! layer UpdateState_TopLayerFluxes applies these fluxes to. Not
+         ! get_jtop_snow(c) unconditionally: on a snow-free NVP column that is the NVP
+         ! slot, and this split is for soil evaporation there.
+         if (col%snl(c) < 0) then
+            j = col%get_jtop_snow(c)
+         else
+            j = 1
+         end if
 
          qflx_liqevap_from_top_layer(p)   = 0._r8
          qflx_solidevap_from_top_layer(p) = 0._r8
@@ -277,7 +285,14 @@ contains
       do fp = 1,num_nolakep
          p = filter_nolakep(fp)
          c = patch%column(p)
-         j = col%snl(c)+1
+         ! The top snow layer under snow, soil layer 1 otherwise, as in the split
+         ! above. Not get_jtop_snow(c) unconditionally: on a snow-free NVP column that
+         ! is 0, which passes j < 1 and divides by frac_sno_eff(c) = 0.
+         if (col%snl(c) < 0) then
+            j = col%get_jtop_snow(c)
+         else
+            j = 1
+         end if
          ! snow layers; assumes for j < 1 that frac_sno_eff > 0
          if (j < 1) then
             ! Defining the limitation uniformly for all patches is more 
