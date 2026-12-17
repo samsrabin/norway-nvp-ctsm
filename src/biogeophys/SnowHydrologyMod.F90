@@ -1929,6 +1929,7 @@ contains
     !
     ! !LOCAL VARIABLES:
     integer :: fc, c
+    real(r8) :: qflx_liq_grnd_snowfree  ! part of qflx_liq_grnd on the snow-free fraction of the column (mm H2O/s)
 
     character(len=*), parameter :: subname = 'SumFlux_AddSnowPercolation'
     !-----------------------------------------------------------------------
@@ -1944,11 +1945,11 @@ contains
        c = filter_snowc(fc)
 
        qflx_snow_drain(c) = qflx_snow_drain(c) + qflx_snow_percolation_bottom(c)
+       qflx_liq_grnd_snowfree = (1.0_r8 - frac_sno_eff(c)) * qflx_liq_grnd(c)
        if (col%nvp_is_present(c)) then
-          qflx_rain_plus_snomelt(c) = (1.0_r8 - frac_sno_eff(c)) * qflx_liq_grnd(c)
+          qflx_rain_plus_snomelt(c) = qflx_liq_grnd_snowfree
        else
-          qflx_rain_plus_snomelt(c) = qflx_snow_percolation_bottom(c) &
-               + (1.0_r8 - frac_sno_eff(c)) * qflx_liq_grnd(c)
+          qflx_rain_plus_snomelt(c) = qflx_snow_percolation_bottom(c) + qflx_liq_grnd_snowfree
        end if
     end do
 
