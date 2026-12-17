@@ -1402,8 +1402,8 @@ contains
        do fc = 1, num_snowc
           c = filter_snowc(fc)
           if (j >= col%get_jtop_snow(c) .and. j <= col%get_jbot_snow(c)) then
-             ! j < jbot: the layer below is snow too, so the outflow is capped by its
-             ! room. j == jbot: the bottom snow layer drains uncapped into whatever lies
+             ! j < jbot: the layer below is snow too, so the outflow is capped by its unfilled
+             ! pore space. j == jbot: the bottom snow layer drains uncapped into whatever lies
              ! beneath it (NVP slot or soil). There is no j > jbot case: the range
              ! guard above keeps the NVP slot out.
              if (j < col%get_jbot_snow(c)) then
@@ -1506,12 +1506,15 @@ contains
     ! The outflow from the bottom snow layer is deposited in the NVP layer's liquid
     ! where nvp_is_present(c), and is booked as qflx_snow_drain and left out of
     ! qflx_rain_plus_snomelt by SumFlux_AddSnowPercolation, which makes the same test.
-    ! Elsewhere (no NVP slot, or an empty one) nothing is stored at slot 0 on its behalf
-    ! and it reaches the soil through qflx_rain_plus_snomelt.
+    ! Elsewhere (no NVP slot, or an empty one) bottom snow layer outflow goes to the
+    ! soil directly, through qflx_rain_plus_snomelt.
     !
-    ! col%nvp_is_present(c) reads col%dz(c,0). Calling it here is conforming only
-    ! because no argument of this routine is associated with col%dz (F2018
-    ! 15.5.2.13); do not add one.
+    ! Do not pass col%dz to this routine. col%nvp_is_present(c) reads col%dz(c,0)
+    ! through the module variable col, not through an argument. That is safe only
+    ! while no argument of this routine is associated with col%dz and written to
+    ! during the call: Fortran (F2018 15.5.2.13) lets the compiler assume such an
+    ! argument is the only path to that memory, so a read through col could see a
+    ! stale value.
     !
     ! !ARGUMENTS:
     type(bounds_type), intent(in) :: bounds
@@ -1902,9 +1905,12 @@ contains
     ! qflx_rain_plus_snomelt; the two routines make the same test, so they cannot
     ! disagree.
     !
-    ! col%nvp_is_present(c) reads col%dz(c,0). Calling it here is conforming only
-    ! because no argument of this routine is associated with col%dz (F2018
-    ! 15.5.2.13); do not add one.
+    ! Do not pass col%dz to this routine. col%nvp_is_present(c) reads col%dz(c,0)
+    ! through the module variable col, not through an argument. That is safe only
+    ! while no argument of this routine is associated with col%dz and written to
+    ! during the call: Fortran (F2018 15.5.2.13) lets the compiler assume such an
+    ! argument is the only path to that memory, so a read through col could see a
+    ! stale value.
     !
     ! !ARGUMENTS:
     type(bounds_type), intent(in) :: bounds
