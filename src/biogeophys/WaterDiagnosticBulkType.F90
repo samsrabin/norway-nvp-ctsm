@@ -785,13 +785,22 @@ contains
       end do
 
       do c = bounds%begc,bounds%endc
+         ! Snow slots only. The NVP slot, below get_jbot_snow(c), is not snow and gets
+         ! 0 in every branch; on a column without one, get_jbot_snow(c)+1:0 is empty.
          if (snl(c) < 0) then
-            this%snw_rds_col(c,snl(c)+1:0)        = params_inst%snw_rds_min
-            this%snw_rds_col(c,-nlevsno+1:snl(c)) = 0._r8
+            this%snw_rds_col(c,col%get_jtop_snow(c):col%get_jbot_snow(c)) = params_inst%snw_rds_min
+            this%snw_rds_col(c,-nlevsno+1:col%get_jtop_snow(c)-1)       = 0._r8
+            ! The NVP slot (0:0) on NVP columns, where get_jbot_snow(c) = -1; an empty
+            ! range (1:0) elsewhere, so nothing is written
+            this%snw_rds_col(c,col%get_jbot_snow(c)+1:0)                = 0._r8
             this%snw_rds_top_col(c)               = params_inst%snw_rds_min
          elseif (h2osno_input_col(c) > 0._r8) then
-            this%snw_rds_col(c,0)                 = params_inst%snw_rds_min
-            this%snw_rds_col(c,-nlevsno+1:-1)     = 0._r8
+            ! Pre-load for the first snow layer, which is created at get_jbot_snow(c)
+            this%snw_rds_col(c,col%get_jbot_snow(c))              = params_inst%snw_rds_min
+            this%snw_rds_col(c,-nlevsno+1:col%get_jbot_snow(c)-1) = 0._r8
+            ! The NVP slot (0:0) on NVP columns, where get_jbot_snow(c) = -1; an empty
+            ! range (1:0) elsewhere, so nothing is written
+            this%snw_rds_col(c,col%get_jbot_snow(c)+1:0)          = 0._r8
             this%snw_rds_top_col(c)               = spval
             this%sno_liq_top_col(c)               = spval
          else
@@ -1280,7 +1289,7 @@ contains
     integer , intent(in)   :: column     ! column index
     !-----------------------------------------------------------------------
 
-    this%snw_rds_col(column,0)  = params_inst%snw_rds_min
+    this%snw_rds_col(column,col%get_jbot_snow(column))  = params_inst%snw_rds_min
 
   end subroutine ResetBulk
 

@@ -1631,10 +1631,12 @@ contains
       ! Initialize set of previous time-step variables
       ! Ice fraction of snow at previous time step
 
+      ! Snow layers only. The NVP slot is not snow, and when empty it holds no water,
+      ! so the ratio below would be 0/0 there.
       do j = -nlevsno+1,0
          do f = 1, num_nolakec
             c = filter_nolakec(f)
-            if (j >= snl(c) + 1) then
+            if (j >= col%get_jtop_snow(c) .and. j <= col%get_jbot_snow(c)) then
                frac_iceold(c,j) = h2osoi_ice(c,j)/(h2osoi_liq(c,j)+h2osoi_ice(c,j))
             end if
          end do

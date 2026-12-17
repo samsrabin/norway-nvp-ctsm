@@ -2,8 +2,10 @@ set (pfunit_sources
   test_SnowHydrology_divideSnowLayers.pf
   test_SnowHydrology_initSnowLayers.pf
   test_SnowHydrology_newSnowBulkDensity.pf
+  test_SnowHydrology_percolation.pf
   test_SnowHydrology_postPercolation.pf
   test_SnowHydrology_SnowCappingExcess.pf
+  test_SnowHydrology_snowWater.pf
   test_SnowHydrology_zeroEmptySnowLayers.pf)
 
 add_pfunit_ctest(SnowHydrology

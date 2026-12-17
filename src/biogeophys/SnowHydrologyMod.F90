@@ -69,6 +69,8 @@ module SnowHydrologyMod
   public :: SnowCappingExcess          ! Determine the excess snow that needs to be capped
   public :: SnowHydrologySetControlForTesting ! Set some of the control settings
   public :: PostPercolation_AdjustLayerThicknesses ! Adjust layer thickness for any water+ice content changes after percolation through the snow pack
+  public :: UpdateState_SnowPercolation ! Update h2osoi_liq for snow percolation, for bulk or one tracer
+  public :: SumFlux_AddSnowPercolation ! Calculate summed fluxes accounting for qflx_snow_percolation and similar fluxes
 
   type, private :: params_type
       real(r8) :: wimp                  ! Water impremeable if porosity less than wimp (unitless)
@@ -105,10 +107,8 @@ module SnowHydrologyMod
   private :: UpdateState_TopLayerFluxes ! Update top layer of snow pack with various fluxes into and out of the top layer
   private :: BulkFlux_SnowPercolation ! Calculate liquid percolation through the snow pack, for bulk water
   private :: TracerFlux_SnowPercolation ! Calculate liquid percolation through the snow pack, for one tracer
-  private :: UpdateState_SnowPercolation ! Update h2osoi_liq for snow percolation, for bulk or one tracer
   private :: CalcAndApplyAerosolFluxes ! Calculate and apply fluxes of aerosols through the snow pack
   private :: BulkDiag_SnowWaterAccumulatedSnow ! Update int_snow, and reset accumulated snow when no snow present
-  private :: SumFlux_AddSnowPercolation ! Calculate summed fluxes accounting for qflx_snow_percolation and similar fluxes
   private :: InitFlux_SnowCapping ! Initialize snow capping fluxes to 0
   private :: BulkFlux_SnowCappingFluxes ! Calculate snow capping fluxes and related terms for bulk water
   private :: TracerFlux_SnowCappingFluxes ! Calculate snow capping fluxes and related terms for one tracer
@@ -1064,6 +1064,8 @@ contains
     integer  :: g                                                  ! gridcell loop index
     integer  :: c, j, fc, l                                        ! do loop/array indices
     real(r8) :: dtime                                              ! land model time step (sec)
+    ! liquid percolation out of the bottom snow layer, at get_jbot_snow(c) (mm H2O /s)
+    real(r8) :: qflx_snow_percolation_bottom(bounds%begc:bounds%endc)
     !-----------------------------------------------------------------------
 
     associate( &
@@ -1169,11 +1171,16 @@ contains
          
     do i = water_inst%bulk_and_tracers_beg, water_inst%bulk_and_tracers_end
        associate(w => water_inst%bulk_and_tracers(i))
+       ! The pack's outflow leaves its bottom snow layer, which is slot -1 on an NVP
+       ! column, not slot 0.
+       do c = begc, endc
+          qflx_snow_percolation_bottom(c) = w%waterflux_inst%qflx_snow_percolation_col(c, col%get_jbot_snow(c))
+       end do
        call SumFlux_AddSnowPercolation(bounds, &
             num_snowc, filter_snowc, num_nosnowc, filter_nosnowc, &
             ! Inputs
             frac_sno_eff                 = b_waterdiagnostic_inst%frac_sno_eff_col(begc:endc), &
-            qflx_snow_percolation_bottom = w%waterflux_inst%qflx_snow_percolation_col(begc:endc, 0), &
+            qflx_snow_percolation_bottom = qflx_snow_percolation_bottom(begc:endc), &
             qflx_liq_grnd                = w%waterflux_inst%qflx_liq_grnd_col(begc:endc), &
             qflx_snomelt                 = w%waterflux_inst%qflx_snomelt_col(begc:endc), &
             ! Outputs
@@ -1238,7 +1245,10 @@ contains
     do fc = 1,num_snowc
        c = filter_snowc(fc)
 
-       lev_top(c) = snl(c)+1
+       ! The top snow layer, which under honest snl is not snl(c)+1 on an NVP column.
+       ! SoilFluxes splits and limits these fluxes by this same layer's contents, so
+       ! the two must name the same index.
+       lev_top(c) = col%get_jtop_snow(c)
        h2osoi_ice_top_orig(c) = h2osoi_ice(c,lev_top(c))
        h2osoi_liq_top_orig(c) = h2osoi_liq(c,lev_top(c))
 
@@ -1341,6 +1351,7 @@ contains
     real(r8) :: vol_liq(bounds%begc:bounds%endc,-nlevsno+1:0)      ! partial volume of liquid water in layer
     real(r8) :: vol_ice(bounds%begc:bounds%endc,-nlevsno+1:0)      ! partial volume of ice lens in layer
     real(r8) :: eff_porosity(bounds%begc:bounds%endc,-nlevsno+1:0) ! effective porosity = porosity - vol_ice
+    real(r8) :: denom_j                                            ! dz*frac_sno_eff denominator for vol calculations
 
     character(len=*), parameter :: subname = 'BulkFlux_SnowPercolation'
     !-----------------------------------------------------------------------
@@ -1353,20 +1364,31 @@ contains
     SHR_ASSERT_FL((ubound(qflx_snow_percolation, 1) == bounds%endc), sourcefile, __LINE__)
 
     ! Porosity and partial volume
+    !
+    ! Both loops below cover the snow pack only, get_jtop_snow(c) .. get_jbot_snow(c),
+    ! so the NVP slot never enters them and its qflx_snow_percolation is never set
+    ! here: the moss is not snow and has no percolation outflow.
 
     do j = -nlevsno+1, 0
        do fc = 1, num_snowc
           c = filter_snowc(fc)
-          if (j >= snl(c)+1) then
+          if (j >= col%get_jtop_snow(c) .and. j <= col%get_jbot_snow(c)) then
              ! need to scale dz by frac_sno to convert to grid cell average depth
-             vol_ice(c,j)      = min(1._r8, h2osoi_ice(c,j)/(dz(c,j)*frac_sno_eff(c)*denice))
-             eff_porosity(c,j) = 1._r8 - vol_ice(c,j)
-             vol_liq(c,j)      = min(eff_porosity(c,j),h2osoi_liq(c,j)/(dz(c,j)*frac_sno_eff(c)*denh2o))
+             denom_j = dz(c,j) * frac_sno_eff(c)
+             if (denom_j > 0._r8) then
+                vol_ice(c,j)      = min(1._r8, h2osoi_ice(c,j)/(denom_j*denice))
+                eff_porosity(c,j) = 1._r8 - vol_ice(c,j)
+                vol_liq(c,j)      = min(eff_porosity(c,j), h2osoi_liq(c,j)/(denom_j*denh2o))
+             else
+                vol_ice(c,j)      = 0._r8
+                eff_porosity(c,j) = 1._r8
+                vol_liq(c,j)      = 0._r8
+             end if
           end if
        end do
     end do
 
-    ! Calculate qflx_snow_percolation from each layer; only valid for j >= snl(c)+1
+    ! Calculate qflx_snow_percolation from each snow layer
     !
     ! Capillary forces within snow are usually two or more orders of magnitude
     ! less than those of gravity. Only gravity terms are considered.
@@ -1379,8 +1401,12 @@ contains
     do j = -nlevsno+1, 0
        do fc = 1, num_snowc
           c = filter_snowc(fc)
-          if (j >= snl(c)+1) then
-             if (j <= -1) then
+          if (j >= col%get_jtop_snow(c) .and. j <= col%get_jbot_snow(c)) then
+             ! j < jbot: the layer below is snow too, so the outflow is capped by its unfilled
+             ! pore space. j == jbot: the bottom snow layer drains uncapped into whatever lies
+             ! beneath it (NVP slot or soil). There is no j > jbot case: the range
+             ! guard above keeps the NVP slot out.
+             if (j < col%get_jbot_snow(c)) then
                 ! No runoff over snow surface, just ponding on surface
                 if (eff_porosity(c,j) < params_inst%wimp .OR. eff_porosity(c,j+1) < params_inst%wimp) then
                    qflx_snow_percolation(c,j) = 0._r8
@@ -1446,7 +1472,7 @@ contains
     do j = -nlevsno+1, 0
        do fc = 1, num_snowc
           c = filter_snowc(fc)
-          if (j >= snl(c)+1) then
+          if (j >= col%get_jtop_snow(c) .and. j <= col%get_jbot_snow(c)) then
              snow_layer_exists(c) = .true.
           else
              snow_layer_exists(c) = .false.
@@ -1477,6 +1503,19 @@ contains
     ! !DESCRIPTION:
     ! Update h2osoi_liq for snow percolation, for bulk or one tracer
     !
+    ! The outflow from the bottom snow layer is deposited in the NVP layer's liquid
+    ! where nvp_is_present(c), and is booked as qflx_snow_drain and left out of
+    ! qflx_rain_plus_snomelt by SumFlux_AddSnowPercolation, which makes the same test.
+    ! Elsewhere (no NVP slot, or an empty one) bottom snow layer outflow goes to the
+    ! soil directly, through qflx_rain_plus_snomelt.
+    !
+    ! Do not pass col%dz to this routine. col%nvp_is_present(c) reads col%dz(c,0)
+    ! through the module variable col, not through an argument. That is safe only
+    ! while no argument of this routine is associated with col%dz and written to
+    ! during the call: Fortran (F2018 15.5.2.13) lets the compiler assume such an
+    ! argument is the only path to that memory, so a read through col could see a
+    ! stale value.
+    !
     ! !ARGUMENTS:
     type(bounds_type), intent(in) :: bounds
     integer, intent(in) :: num_snowc
@@ -1498,13 +1537,17 @@ contains
     SHR_ASSERT_FL((ubound(qflx_snow_percolation, 1) == bounds%endc), sourcefile, __LINE__)
     SHR_ASSERT_FL((ubound(h2osoi_liq, 1) == bounds%endc), sourcefile, __LINE__)
 
+    ! The NVP slot is below the pack range and is never updated in this loop: it is
+    ! not a snow layer, so it neither has a percolation outflow to lose nor takes the
+    ! generic inflow (its qflx_snow_percolation(c,0) may hold a stale value). The
+    ! deposit loop below is the only write to it, and only where nvp_is_present.
     do j = -nlevsno+1, 0
        do fc = 1, num_snowc
           c = filter_snowc(fc)
-          if (j >= snl(c)+1) then
+          if (j >= col%get_jtop_snow(c) .and. j <= col%get_jbot_snow(c)) then
 
              ! For layers below the top layer, add percolation from layer above
-             if (j >= snl(c)+2) then
+             if (j >= col%get_jtop_snow(c)+1) then
                 h2osoi_liq(c,j) = h2osoi_liq(c,j) + qflx_snow_percolation(c,j-1) * dtime
              end if
 
@@ -1512,6 +1555,16 @@ contains
              h2osoi_liq(c,j) = h2osoi_liq(c,j) - qflx_snow_percolation(c,j) * dtime
           end if
        end do
+    end do
+
+    ! Outflow from the bottom of the pack into the NVP layer. An empty NVP slot gets
+    ! nothing written to it: a zero-thickness layer can store nothing, so the water
+    ! passes through to the soil in the same timestep (SumFlux_AddSnowPercolation).
+    do fc = 1, num_snowc
+       c = filter_snowc(fc)
+       if (col%nvp_is_present(c)) then
+          h2osoi_liq(c,0) = h2osoi_liq(c,0) + qflx_snow_percolation(c,col%get_jbot_snow(c)) * dtime
+       end if
     end do
 
   end subroutine UpdateState_SnowPercolation
@@ -1594,10 +1647,14 @@ contains
        qin_dst4   (c) = 0._r8
     end do
 
+    ! The cascade runs over the snow pack only, so the qin out of the bottom snow layer
+    ! is not added to the NVP slot. Both bounds come from get_jtop_snow/get_jbot_snow:
+    ! snl(c)+1 is one slot below the top snow layer on an NVP column under honest snl,
+    ! so using it as the top bound would skip the top layer.
     do j = -nlevsno+1, 0
        do fc = 1, num_snowc
           c = filter_snowc(fc)
-          if (j >= snl(c)+1) then
+          if (j >= col%get_jtop_snow(c) .and. j <= col%get_jbot_snow(c)) then
 
              mss_bcphi(c,j) = mss_bcphi(c,j) + qin_bc_phi(c) * dtime
              mss_bcpho(c,j) = mss_bcpho(c,j) + qin_bc_pho(c) * dtime
@@ -1842,6 +1899,19 @@ contains
     ! !DESCRIPTION:
     ! Calculate summed fluxes accounting for qflx_snow_percolation and similar fluxes
     !
+    ! qflx_snow_percolation_bottom is the outflow from the bottom snow layer. It always
+    ! counts as snow drainage. Where nvp_is_present(c), UpdateState_SnowPercolation has
+    ! deposited it in the NVP layer, so it must not also reach the soil through
+    ! qflx_rain_plus_snomelt; the two routines make the same test, so they cannot
+    ! disagree.
+    !
+    ! Do not pass col%dz to this routine. col%nvp_is_present(c) reads col%dz(c,0)
+    ! through the module variable col, not through an argument. That is safe only
+    ! while no argument of this routine is associated with col%dz and written to
+    ! during the call: Fortran (F2018 15.5.2.13) lets the compiler assume such an
+    ! argument is the only path to that memory, so a read through col could see a
+    ! stale value.
+    !
     ! !ARGUMENTS:
     type(bounds_type), intent(in) :: bounds
     integer, intent(in) :: num_snowc
@@ -1859,6 +1929,7 @@ contains
     !
     ! !LOCAL VARIABLES:
     integer :: fc, c
+    real(r8) :: qflx_liq_grnd_snowfree  ! part of qflx_liq_grnd on the snow-free fraction of the column (mm H2O/s)
 
     character(len=*), parameter :: subname = 'SumFlux_AddSnowPercolation'
     !-----------------------------------------------------------------------
@@ -1874,8 +1945,12 @@ contains
        c = filter_snowc(fc)
 
        qflx_snow_drain(c) = qflx_snow_drain(c) + qflx_snow_percolation_bottom(c)
-       qflx_rain_plus_snomelt(c) = qflx_snow_percolation_bottom(c) &
-            + (1.0_r8 - frac_sno_eff(c)) * qflx_liq_grnd(c)
+       qflx_liq_grnd_snowfree = (1.0_r8 - frac_sno_eff(c)) * qflx_liq_grnd(c)
+       if (col%nvp_is_present(c)) then
+          qflx_rain_plus_snomelt(c) = qflx_liq_grnd_snowfree
+       else
+          qflx_rain_plus_snomelt(c) = qflx_snow_percolation_bottom(c) + qflx_liq_grnd_snowfree
+       end if
     end do
 
     do fc = 1, num_nosnowc
@@ -3246,6 +3321,22 @@ contains
     real(r8)   :: rho_orig_bottom(bounds%begc:bounds%endc) ! partial density of ice in bottom snow layer, before updates (not scaled with frac_sno) [kg/m3]
     real(r8)   :: frac_adjust(bounds%begc:bounds%endc) ! fraction of mass remaining after capping
     type(filter_col_type) :: snow_capping_filterc ! column filter: columns undergoing snow capping
+    integer    :: fc, c                            ! filter and column indices
+    integer    :: jbot                             ! index of the bottom snow layer
+    ! Bottom-snow-layer values gathered at get_jbot_snow(c), on filter_snowc only
+    real(r8)   :: dz_bottom(bounds%begc:bounds%endc)              ! layer depth (m)
+    real(r8)   :: bulk_h2osoi_ice_bottom(bounds%begc:bounds%endc) ! bulk ice lens (kg/m2)
+    real(r8)   :: bulk_h2osoi_liq_bottom(bounds%begc:bounds%endc) ! bulk liquid water (kg/m2)
+    real(r8)   :: h2osoi_ice_bottom(bounds%begc:bounds%endc)      ! ice lens, bulk or one tracer (kg/m2)
+    real(r8)   :: h2osoi_liq_bottom(bounds%begc:bounds%endc)      ! liquid water, bulk or one tracer (kg/m2)
+    real(r8)   :: mss_bcphi_bottom(bounds%begc:bounds%endc)       ! hydrophilic BC mass (kg)
+    real(r8)   :: mss_bcpho_bottom(bounds%begc:bounds%endc)       ! hydrophobic BC mass (kg)
+    real(r8)   :: mss_ocphi_bottom(bounds%begc:bounds%endc)       ! hydrophilic OC mass (kg)
+    real(r8)   :: mss_ocpho_bottom(bounds%begc:bounds%endc)       ! hydrophobic OC mass (kg)
+    real(r8)   :: mss_dst1_bottom(bounds%begc:bounds%endc)        ! dust species 1 mass (kg)
+    real(r8)   :: mss_dst2_bottom(bounds%begc:bounds%endc)        ! dust species 2 mass (kg)
+    real(r8)   :: mss_dst3_bottom(bounds%begc:bounds%endc)        ! dust species 3 mass (kg)
+    real(r8)   :: mss_dst4_bottom(bounds%begc:bounds%endc)        ! dust species 4 mass (kg)
 
     !-----------------------------------------------------------------------
 
@@ -3275,14 +3366,35 @@ contains
          caller = 'SnowCapping', &
          h2osno_total = h2osno_total(begc:endc))
 
+    ! The helpers below act on the bottom snow layer, passed as 1-D arrays. That layer
+    ! is get_jbot_snow(c), which differs between columns: -1 on NVP columns, where
+    ! slot 0 holds the NVP layer, and 0 everywhere else. So it cannot be passed as a
+    ! slice; each array is gathered from it and scattered back to it. The gathers and
+    ! scatters must sit where they do between the helper calls, because each helper
+    ! sees only the copies, not the state arrays:
+    !   1. TracerFlux_SnowCappingFluxes needs the bulk ice and liquid from before the
+    !      capping fluxes are removed, so the bulk copies are not refreshed before it.
+    !   2. UpdateState_RemoveSnowCappingFluxes changes ice and liquid, so they are
+    !      scattered right after it.
+    !   3. SnowCappingUpdateDzAndAerosols needs the bulk ice after removal, so that is
+    !      gathered again before it.
+
+    do fc = 1, num_snowc
+       c = filter_snowc(fc)
+       jbot = col%get_jbot_snow(c)
+       dz_bottom(c)              = col%dz(c, jbot)
+       bulk_h2osoi_ice_bottom(c) = b_waterstate_inst%h2osoi_ice_col(c, jbot)
+       bulk_h2osoi_liq_bottom(c) = b_waterstate_inst%h2osoi_liq_col(c, jbot)
+    end do
+
     call BulkFlux_SnowCappingFluxes(bounds, num_snowc, filter_snowc, &
          ! Inputs
          dtime                    = dtime, &
-         dz_bottom                = col%dz(begc:endc, 0), &
+         dz_bottom                = dz_bottom(begc:endc), &
          topo                     = topo_inst%topo_col(begc:endc), &
          h2osno_total             = h2osno_total(begc:endc), &
-         h2osoi_ice_bottom        = b_waterstate_inst%h2osoi_ice_col(begc:endc, 0), &
-         h2osoi_liq_bottom        = b_waterstate_inst%h2osoi_liq_col(begc:endc, 0), &
+         h2osoi_ice_bottom        = bulk_h2osoi_ice_bottom(begc:endc), &
+         h2osoi_liq_bottom        = bulk_h2osoi_liq_bottom(begc:endc), &
          ! Outputs
          snow_capping_filterc     = snow_capping_filterc, &
          rho_orig_bottom          = rho_orig_bottom(begc:endc), &
@@ -3294,16 +3406,22 @@ contains
 
     do i = water_inst%tracers_beg, water_inst%tracers_end
        associate(w => water_inst%bulk_and_tracers(i))
+       do fc = 1, num_snowc
+          c = filter_snowc(fc)
+          jbot = col%get_jbot_snow(c)
+          h2osoi_ice_bottom(c) = w%waterstate_inst%h2osoi_ice_col(c, jbot)
+          h2osoi_liq_bottom(c) = w%waterstate_inst%h2osoi_liq_col(c, jbot)
+       end do
        call TracerFlux_SnowCappingFluxes(bounds, snow_capping_filterc, &
             ! Inputs
-            bulk_h2osoi_ice_bottom        = b_waterstate_inst%h2osoi_ice_col(begc:endc, 0), &
-            bulk_h2osoi_liq_bottom        = b_waterstate_inst%h2osoi_liq_col(begc:endc, 0), &
+            bulk_h2osoi_ice_bottom        = bulk_h2osoi_ice_bottom(begc:endc), &
+            bulk_h2osoi_liq_bottom        = bulk_h2osoi_liq_bottom(begc:endc), &
             bulk_qflx_snwcp_ice           = b_waterflux_inst%qflx_snwcp_ice_col(begc:endc), &
             bulk_qflx_snwcp_liq           = b_waterflux_inst%qflx_snwcp_liq_col(begc:endc), &
             bulk_qflx_snwcp_discarded_ice = b_waterflux_inst%qflx_snwcp_discarded_ice_col(begc:endc), &
             bulk_qflx_snwcp_discarded_liq = b_waterflux_inst%qflx_snwcp_discarded_liq_col(begc:endc), &
-            trac_h2osoi_ice_bottom        = w%waterstate_inst%h2osoi_ice_col(begc:endc, 0), &
-            trac_h2osoi_liq_bottom        = w%waterstate_inst%h2osoi_liq_col(begc:endc, 0), &
+            trac_h2osoi_ice_bottom        = h2osoi_ice_bottom(begc:endc), &
+            trac_h2osoi_liq_bottom        = h2osoi_liq_bottom(begc:endc), &
             ! Outputs
             trac_qflx_snwcp_ice           = w%waterflux_inst%qflx_snwcp_ice_col(begc:endc), &
             trac_qflx_snwcp_liq           = w%waterflux_inst%qflx_snwcp_liq_col(begc:endc), &
@@ -3314,6 +3432,12 @@ contains
 
     do i = water_inst%bulk_and_tracers_beg, water_inst%bulk_and_tracers_end
        associate(w => water_inst%bulk_and_tracers(i))
+       do fc = 1, num_snowc
+          c = filter_snowc(fc)
+          jbot = col%get_jbot_snow(c)
+          h2osoi_ice_bottom(c) = w%waterstate_inst%h2osoi_ice_col(c, jbot)
+          h2osoi_liq_bottom(c) = w%waterstate_inst%h2osoi_liq_col(c, jbot)
+       end do
        call UpdateState_RemoveSnowCappingFluxes(bounds, snow_capping_filterc, &
             ! Inputs
             dtime                    = dtime, &
@@ -3322,26 +3446,60 @@ contains
             qflx_snwcp_discarded_ice = w%waterflux_inst%qflx_snwcp_discarded_ice_col(begc:endc), &
             qflx_snwcp_discarded_liq = w%waterflux_inst%qflx_snwcp_discarded_liq_col(begc:endc), &
             ! Outputs
-            h2osoi_ice_bottom        = w%waterstate_inst%h2osoi_ice_col(begc:endc, 0), &
-            h2osoi_liq_bottom        = w%waterstate_inst%h2osoi_liq_col(begc:endc, 0))
+            h2osoi_ice_bottom        = h2osoi_ice_bottom(begc:endc), &
+            h2osoi_liq_bottom        = h2osoi_liq_bottom(begc:endc))
+       do fc = 1, num_snowc
+          c = filter_snowc(fc)
+          jbot = col%get_jbot_snow(c)
+          w%waterstate_inst%h2osoi_ice_col(c, jbot) = h2osoi_ice_bottom(c)
+          w%waterstate_inst%h2osoi_liq_col(c, jbot) = h2osoi_liq_bottom(c)
+       end do
        end associate
+    end do
+
+    do fc = 1, num_snowc
+       c = filter_snowc(fc)
+       jbot = col%get_jbot_snow(c)
+       bulk_h2osoi_ice_bottom(c) = b_waterstate_inst%h2osoi_ice_col(c, jbot)
+       mss_bcphi_bottom(c)       = aerosol_inst%mss_bcphi_col(c, jbot)
+       mss_bcpho_bottom(c)       = aerosol_inst%mss_bcpho_col(c, jbot)
+       mss_ocphi_bottom(c)       = aerosol_inst%mss_ocphi_col(c, jbot)
+       mss_ocpho_bottom(c)       = aerosol_inst%mss_ocpho_col(c, jbot)
+       mss_dst1_bottom(c)        = aerosol_inst%mss_dst1_col(c, jbot)
+       mss_dst2_bottom(c)        = aerosol_inst%mss_dst2_col(c, jbot)
+       mss_dst3_bottom(c)        = aerosol_inst%mss_dst3_col(c, jbot)
+       mss_dst4_bottom(c)        = aerosol_inst%mss_dst4_col(c, jbot)
     end do
 
     call SnowCappingUpdateDzAndAerosols(bounds, snow_capping_filterc, &
          ! Inputs
          rho_orig_bottom   = rho_orig_bottom(begc:endc), &
-         h2osoi_ice_bottom = b_waterstate_inst%h2osoi_ice_col(begc:endc, 0), &
+         h2osoi_ice_bottom = bulk_h2osoi_ice_bottom(begc:endc), &
          frac_adjust       = frac_adjust(begc:endc), &
          ! Outputs
-         dz_bottom         = col%dz(begc:endc, 0), &
-         mss_bcphi_bottom  = aerosol_inst%mss_bcphi_col(begc:endc, 0), &
-         mss_bcpho_bottom  = aerosol_inst%mss_bcpho_col(begc:endc, 0), &
-         mss_ocphi_bottom  = aerosol_inst%mss_ocphi_col(begc:endc, 0), &
-         mss_ocpho_bottom  = aerosol_inst%mss_ocpho_col(begc:endc, 0), &
-         mss_dst1_bottom   = aerosol_inst%mss_dst1_col(begc:endc, 0), &
-         mss_dst2_bottom   = aerosol_inst%mss_dst2_col(begc:endc, 0), &
-         mss_dst3_bottom   = aerosol_inst%mss_dst3_col(begc:endc, 0), &
-         mss_dst4_bottom   = aerosol_inst%mss_dst4_col(begc:endc, 0))
+         dz_bottom         = dz_bottom(begc:endc), &
+         mss_bcphi_bottom  = mss_bcphi_bottom(begc:endc), &
+         mss_bcpho_bottom  = mss_bcpho_bottom(begc:endc), &
+         mss_ocphi_bottom  = mss_ocphi_bottom(begc:endc), &
+         mss_ocpho_bottom  = mss_ocpho_bottom(begc:endc), &
+         mss_dst1_bottom   = mss_dst1_bottom(begc:endc), &
+         mss_dst2_bottom   = mss_dst2_bottom(begc:endc), &
+         mss_dst3_bottom   = mss_dst3_bottom(begc:endc), &
+         mss_dst4_bottom   = mss_dst4_bottom(begc:endc))
+
+    do fc = 1, num_snowc
+       c = filter_snowc(fc)
+       jbot = col%get_jbot_snow(c)
+       col%dz(c, jbot)                    = dz_bottom(c)
+       aerosol_inst%mss_bcphi_col(c, jbot) = mss_bcphi_bottom(c)
+       aerosol_inst%mss_bcpho_col(c, jbot) = mss_bcpho_bottom(c)
+       aerosol_inst%mss_ocphi_col(c, jbot) = mss_ocphi_bottom(c)
+       aerosol_inst%mss_ocpho_col(c, jbot) = mss_ocpho_bottom(c)
+       aerosol_inst%mss_dst1_col(c, jbot)  = mss_dst1_bottom(c)
+       aerosol_inst%mss_dst2_col(c, jbot)  = mss_dst2_bottom(c)
+       aerosol_inst%mss_dst3_col(c, jbot)  = mss_dst3_bottom(c)
+       aerosol_inst%mss_dst4_col(c, jbot)  = mss_dst4_bottom(c)
+    end do
 
     end associate
   end subroutine SnowCapping
