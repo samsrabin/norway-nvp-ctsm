@@ -790,12 +790,16 @@ contains
          if (snl(c) < 0) then
             this%snw_rds_col(c,col%get_jtop_snow(c):col%get_jbot_snow(c)) = params_inst%snw_rds_min
             this%snw_rds_col(c,-nlevsno+1:col%get_jtop_snow(c)-1)       = 0._r8
+            ! The NVP slot (0:0) on NVP columns, where get_jbot_snow(c) = -1; an empty
+            ! range (1:0) elsewhere, so nothing is written
             this%snw_rds_col(c,col%get_jbot_snow(c)+1:0)                = 0._r8
             this%snw_rds_top_col(c)               = params_inst%snw_rds_min
          elseif (h2osno_input_col(c) > 0._r8) then
             ! Pre-load for the first snow layer, which is created at get_jbot_snow(c)
             this%snw_rds_col(c,col%get_jbot_snow(c))              = params_inst%snw_rds_min
             this%snw_rds_col(c,-nlevsno+1:col%get_jbot_snow(c)-1) = 0._r8
+            ! The NVP slot (0:0) on NVP columns, where get_jbot_snow(c) = -1; an empty
+            ! range (1:0) elsewhere, so nothing is written
             this%snw_rds_col(c,col%get_jbot_snow(c)+1:0)          = 0._r8
             this%snw_rds_top_col(c)               = spval
             this%sno_liq_top_col(c)               = spval
@@ -1285,7 +1289,6 @@ contains
     integer , intent(in)   :: column     ! column index
     !-----------------------------------------------------------------------
 
-    ! The fresh pack's single layer is at get_jbot_snow(column), not at the NVP slot
     this%snw_rds_col(column,col%get_jbot_snow(column))  = params_inst%snw_rds_min
 
   end subroutine ResetBulk

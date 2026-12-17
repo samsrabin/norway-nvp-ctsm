@@ -1589,7 +1589,7 @@ contains
             h2osno_lyr = h2osoi_liq(c_idx,i) + h2osoi_ice(c_idx,i)
 
             ! The level below layer i. Under the bottom snow layer of an NVP column
-            ! whose NVP level is empty that is soil level 1, as without the NVP slot:
+            ! whose NVP level is empty, that is soil level 1, as without the NVP slot:
             ! the empty level's t_soisno is not kept current, and with dz = 0 the mix
             ! below would reduce to it.
             jbelow = i+1
