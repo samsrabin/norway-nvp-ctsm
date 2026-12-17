@@ -39,6 +39,6 @@
 
 - **Suites.** `aux_clm` and `fates` pass, every pre-existing test bit-for-bit against the previous baseline. The `nvp`, `bigleaf_nvp` and `fates_nvp` suites do not exist yet — Task 7 creates them.
 - **Answer changes.** None. Every change here is gated on `nvp_layer_exists`, and at `jbot_sno == 0` the reindexed bounds are identities: `get_jtop_snow(c)` is `snl(c)+1` and `get_jbot_snow(c)` is 0. The two divide-by-zero fixes, the `SoilFluxesMod` evaporation-limiter change and the `SnowSnicarMod` work are all unreachable on a stock column.
-- **Tests added or changed.** No system tests. Unit tests only: the zero-`dz` percolation routing (§10 coverage row 10.5, skip path b), which must fail if the deposit into the moss is done without the matching `qflx_rain_plus_snomelt` exclusion or vice versa.
+- **Tests added or changed.** No system tests. Unit tests only: the zero-`dz` percolation routing (§10 coverage row 10.5, skip path b), which must fail if the deposit into the moss is done without the matching `qflx_rain_plus_snomelt` exclusion or vice versa. **Added after review:** `SnowWater`'s hand-off of the bottom outflow, read at `get_jbot_snow(c)`, which the routing tests cannot see because they pass that value in themselves. Two tests call `SnowWater` on an NVP column with moss present and on a stock mirror; reading slot 0 fails the first, reading slot -1 fails the second.
 - **Expected fails.** None.
 - **Baselines.** No new baseline: no system test was added or changed.
