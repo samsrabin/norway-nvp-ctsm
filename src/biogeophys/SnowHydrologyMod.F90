@@ -1377,7 +1377,7 @@ contains
              denom_j = dz(c,j) * frac_sno_eff(c)
              if (denom_j > 0._r8) then
                 vol_ice(c,j)      = min(1._r8, h2osoi_ice(c,j)/(denom_j*denice))
-                eff_porosity(c,j) = max(0._r8, 1._r8 - vol_ice(c,j))
+                eff_porosity(c,j) = 1._r8 - vol_ice(c,j)
                 vol_liq(c,j)      = min(eff_porosity(c,j), h2osoi_liq(c,j)/(denom_j*denh2o))
              else
                 vol_ice(c,j)      = 0._r8
