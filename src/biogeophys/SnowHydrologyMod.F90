@@ -3367,11 +3367,18 @@ contains
          h2osno_total = h2osno_total(begc:endc))
 
     ! The helpers below act on the bottom snow layer, passed as 1-D arrays. That layer
-    ! is get_jbot_snow(c), not slot 0: on an NVP column slot 0 is the NVP layer, which
-    ! is never capped. So each array is gathered from get_jbot_snow(c) and scattered
-    ! back to it. The order matters: UpdateState_RemoveSnowCappingFluxes changes ice
-    ! and liquid, so they are scattered right after it, and SnowCappingUpdateDzAndAerosols
-    ! needs the changed bulk ice, so that is gathered again before it.
+    ! is get_jbot_snow(c), which differs between columns: -1 on NVP columns, where
+    ! slot 0 holds the NVP layer, and 0 everywhere else. So it cannot be passed as a
+    ! slice; each array is gathered from it and scattered back to it. The gathers and
+    ! scatters must sit where they do between the helper calls, because each helper
+    ! sees only the copies, not the state arrays:
+    !   1. TracerFlux_SnowCappingFluxes needs the bulk ice and liquid from before the
+    !      capping fluxes are removed, so the bulk copies are not refreshed before it.
+    !   2. UpdateState_RemoveSnowCappingFluxes changes ice and liquid, so they are
+    !      scattered right after it.
+    !   3. SnowCappingUpdateDzAndAerosols needs the bulk ice after removal, so that is
+    !      gathered again before it.
+
     do fc = 1, num_snowc
        c = filter_snowc(fc)
        jbot = col%get_jbot_snow(c)
